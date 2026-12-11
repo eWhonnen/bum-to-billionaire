@@ -86,3 +86,10 @@ test('0.3 migration preserves active commerce and removes survival stats', () =>
   assert.equal('hunger' in migrated, false);
   assert.deepEqual(migrated.ventures, ['commerce']);
 });
+
+test('First Mile loads the prior Entrepreneur’s World browser save', () => {
+  const prior = { ...newGame('agency'), business: 19200 };
+  const saved = loadGame({ getItem: key => key === 'btb-entrepreneur-v3' ? JSON.stringify(prior) : null });
+  assert.deepEqual(saved, prior);
+  assert.notEqual(SAVE_KEY, 'btb-entrepreneur-v3');
+});

@@ -16,7 +16,19 @@ E-commerce and real estate agency are playable. Start either with $500, establis
 
 `slice/careers.js` defines the career registry, `slice/agency.js` owns agency state transitions, and `slice/economy.js` handles market conditions and shared cash accounting. This release uses one fictional region and models competitor exits, recoveries, and growth as market cycles. Credit is revolving and the finance screen uses a cash basis. Assets are built in project code.
 
-## Next · Industry depth and workforce
+## 0.6 · First Mile
+
+The e-commerce art and interaction overhaul replaces the bedroom with a street-facing fulfillment studio. `slice/storefront.js` builds the commercial lot, `slice/assets.js` loads textured geometry and blends skeletal clips, and `slice/room.js` owns the shared input, cameras, and venue switching. The real estate simulation is retained.
+
+Courier arrival and pickups reflect actual stock deliveries and shipments. Pedestrians and traffic are local scene activity, and the visible annex assistant performs a work animation when parcels are ready. Scheduling, staffing and inventory accounting still belong to the existing simulation. The phone surfaces the current shift’s recent notices and contacts. Ambient audio and feedback are synthesized locally.
+
+## Next · Feel and device performance
+
+- Retarget task-specific clips for scanning, sealing, shelving and hand-offs. Add varied NPC appearances and richer street paths.
+- Profile iPhone frame pacing, GPU memory and thermal performance at long-session durations. Add adjustable visual quality if device measurements warrant it.
+- Add more ambient sound layers, meaningful delivery timing, and independent business staff.
+
+## Later · Industry depth and workforce
 
 - Build original playable loops for contracting, retail, coffee shops, and property investment. Keep their selection entries labeled while in development.
 - Add employees and managers with schedules, wages, turnover and delegated operations. Add deeper company and equipment accounting.

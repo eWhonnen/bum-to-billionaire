@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 · First Mile
+
+- Rebuilt e-commerce around a walkable street-facing fulfillment studio and office annex. Added textured furnishings, rigged human characters, skyline details, moving traffic, buyers and a courier.
+- Connected truck and courier activity to delivered stock and shipped orders. Added animated packing and dispatch props, payout feedback, milestone stings, and an ambient sound bed.
+- Introduced an animated title, redesigned mobile HUD and career selection, a business phone with actionable contacts and activity messages, and pause, normal and fast clock controls.
+- Kept commerce and agency save data compatible. Added a separate First Mile save key and archived the 0.4 build.
+- Captured and reviewed 0.4 and 0.6 gameplay in matching mobile portrait and landscape viewports. Added the asset provenance and license record.
+
 ## 0.4.0 · The Entrepreneur’s World
 
 - Replaced personal survival with career selection, business reputation, and a changing local economy.

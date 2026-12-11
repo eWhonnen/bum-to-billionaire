@@ -1,3 +1,4 @@
+import { ambientAudio, audioContext, icon } from './interface.js';
 import { agencyObjective, commission, listings } from './agency.js';
 import { agencyStations } from './agency-room.js';
 import { careers } from './careers.js';
@@ -19,6 +20,11 @@ const interact = $('interact');
 const panel = $('panel');
 const region = $('region');
 const reputation = $('reputation');
+const locationTitle = $('location');
+const phoneDot = $('phone-dot');
+const notifications = [];
+document.querySelectorAll('[data-icon]').forEach(button => button.insertAdjacentHTML('afterbegin', icon(button.dataset.icon)));
+let timeSpeed = 1;
 let state = loadGame({ getItem: key => window.localStorage.getItem(key) });
 let room, nearby, active, tab = 'shop', elapsed = 0, audio, selected = 'organizer', marker;
 let muted = false;
@@ -34,14 +40,12 @@ const daily = $('daily');
 
 function play(kind = 'tap') {
   if (muted) return;
-  const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context) return;
-  audio ||= new Context();
-  if (audio.state === 'suspended') audio.resume().catch(() => {});
+  audio ||= audioContext();
+  if (!audio) return;
   const notes = {
     tap: [450, 520], fail: [220, 147], pack: [167, 220, 330],
     ship: [392, 494, 659], greet: [370, 454], sign: [392, 494, 659],
-    lease: [262, 392, 523, 659],
+    lease: [262, 392, 523, 659], reward: [330, 440, 554, 659, 880],
   }[kind] ?? [450, 520];
   for (const [index, pitch] of notes.entries()) {
     const start = audio.currentTime + index * 0.064;
@@ -71,7 +75,8 @@ function refresh() {
   time.textContent = `${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(state.minute % 60).padStart(2, '0')}`;
   const market = economy(state.day);
   region.textContent = `${market.season} · ${market.conditions}`;
-  reputation.textContent = `Reputation ${state.reputation}`;
+  reputation.textContent = `REP ${state.reputation}`;
+  locationTitle.textContent = state.venue === 'agency' ? 'JUNIPER AGENCY' : state.office ? 'FIRST MILE · ANNEX' : 'FIRST MILE STUDIO';
   message.textContent = state.lastMessage + (message.dataset.save ? ' Saving is unavailable.' : '');
   const next = state.venue === 'agency' ? agencyObjective(state) : objective(state);
   const target = [...stations, officeDesk, ...agencyStations].find(station => station.id === next.station);
@@ -81,19 +86,72 @@ function refresh() {
   const today = dailyObjective(state);
   daily.textContent = state.venue === 'agency' ? `${state.agency.sales} closings · ${state.agency.brokerage ? 'Brokerage established' : state.agency.sales < 3 ? `${3 - state.agency.sales} more to qualify for a brokerage` : 'Brokerage available at the listing desk'}` : today.shipped >= today.goal ? 'Daily shipping goal complete'
     : `Today · ${today.shipped}/${today.goal} shipped · ${money(today.reward)} bonus`;
+  const ready = state.orders.filter(order => order.packed).length;
+  phoneDot.hidden = !state.orders.length && !notifications.length;
+  phoneDot.textContent = ready || state.orders.length || '•';
   room?.update(state);
 }
 
 const titles = {
-  laptop: 'Shop Studio', pack: 'Packing desk', storage: 'Shipping shelf', menu: 'Career menu',
+  title: 'Bum to Billionaire', phone: 'Phone', credits: 'Asset credits', laptop: 'Shop Studio', pack: 'Packing desk', storage: 'Shipping shelf', menu: 'Career menu',
   careers: 'Choose your starting career', agencyDesk: 'Listings and clients', showing: 'Showing terrace',
   closing: 'Closing table', finances: 'Business finance',
 };
 const button = (action, label, value) => `<button data-action="${action}"${value ? ` data-value="${value}"` : ''}>${label}</button>`;
 const careerName = id => careers.find(career => career.id === id)?.name;
-const careerCards = () => `<p>Start with $500. You can open another business later.</p><div class="careers">${careers.map(career =>
-  `<article class="career"><h3>${career.name}</h3><p>${career.description}</p>
+const titleScreen = () => `<div class="title-scene">
+  <p class="title-location">HARBOR DISTRICT</p>
+  <h1>Bum to<br><em>Billionaire</em></h1>
+  <p class="title-subtitle">Build a business from your first $500.</p>
+  ${button('enter', state.venue ? 'Continue career' : 'Start career')}
+</div>`;
+
+const careerCards = () => `<p class="career-intro">Choose where to start with $500.</p><div class="careers">${careers.map(career =>
+  `<article class="career ${career.playable ? 'career-live' : ''}">
+  ${career.playable ? `<span class="career-icon">${icon(career.id === 'agency' ? 'key' : 'box')}</span>` : ''}
+  <h3>${career.name}</h3><p>${career.description}</p>
   ${career.playable ? button('start', `Start as ${career.name.toLowerCase()}`, career.id) : '<small>In development</small>'}</article>`).join('')}</div>`;
+
+function phone() {
+  const pending = state.orders.filter(order => !order.packed).length;
+  const dispatch = state.orders.filter(order => order.packed).length;
+  const recent = notifications.length ? notifications.map((_, i) =>
+    `<li><small>${notifications[i].sender}</small><strong data-notice="${i}"></strong></li>`).join('') : '';
+  return `<div class="phone-home">
+    <div class="phone-apps">
+      ${button('phone-go', `${icon('pin')} Follow objective`)}
+      ${state.venue === 'commerce' ? button('phone-desk', `${icon('box')} Call supplier`) : ''}
+      ${state.venue === 'commerce' && dispatch ? button('phone-carrier', `${icon('phone')} Call carrier`) : ''}
+      ${button('wait', `${icon('fast')} Next 2 hours`)}
+    </div>
+    <h3>Messages</h3>
+    <ul class="messages">
+      ${state.venue === 'commerce' ? `<li><small>ORDER DESK</small><strong>${pending} to pack · ${dispatch} ready for dispatch</strong></li>` : ''}
+      ${recent}
+      <li><small>LOCAL MARKET</small><strong>${economy(state.day).conditions} market · Day ${state.day}</strong></li>
+    </ul>
+  </div>`;
+}
+
+function notification(sender, text) {
+  notifications.unshift({ sender, text });
+  if (notifications.length > 5) notifications.pop();
+}
+
+let rewardTimeout;
+function reward(text, detail) {
+  const element = $('reward');
+  element.replaceChildren();
+  const amount = document.createElement('strong');
+  amount.textContent = text;
+  const label = document.createElement('small');
+  label.textContent = detail;
+  element.append(amount, label);
+  element.classList.remove('active');
+  requestAnimationFrame(() => element.classList.add('active'));
+  clearTimeout(rewardTimeout);
+  rewardTimeout = setTimeout(() => element.classList.remove('active'), 2750);
+}
 
 function finance() {
   const market = economy(state.day);
@@ -176,6 +234,11 @@ function laptop() {
 
 function renderPanel() {
   const contents = {
+    title: titleScreen,
+    phone,
+    credits: () => `<p>Character, truck, package and pallet by Quaternius. Taxi by Kay Lousberg. Textured models and surfaces from Poly Haven.</p>
+      <p><a href="https://poly.pizza/m/wn85Xr9lM3">Planter &amp; Bushes</a> by J-Toastie and <a href="https://poly.pizza/m/PbjJ35eNTs">Small Pot Plant</a> by Nick Slough are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
+      <p><a href="https://ewhonnen.github.io/bum-to-billionaire/playtest/media/asset-licenses.md">Full asset license record</a></p>`,
     laptop,
     pack: () => `<p>${state.orders.length - packedCount()} orders awaiting packing.</p>${button('pack', 'Pack one order')}`,
     storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('ship', state.orders.some(order => order.packed) ? 'Ship one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Ship one parcel')}`,
@@ -197,14 +260,19 @@ function renderPanel() {
       <p class="hint">Tap furniture to interact or use the joystick. Operating businesses share the clock and treasury. Online orders continue arriving while you visit the agency.</p>
       <p class="hint">${market.competitors.map(rival => rival.name + ' · ' + rival.status).join('<br>')}</p>
       <div class="actions">${button('wait', 'Wait 2 hours')}${button('finances', 'Business finance')}${ventures}
-      ${button('mute', muted ? 'Unmute' : 'Mute')}${button('restart', 'Restart career')}</div>`;
+      ${button('mute', muted ? 'Unmute' : 'Mute')}${button('credits', 'Asset credits')}${button('restart', 'Restart career')}</div>`;
     },
   };
-  panel.innerHTML = `<div class="panel-head"><h2 id="panel-title">${titles[active]}</h2>${active === 'careers' ? '' : '<button data-action="close" aria-label="Close">✕</button>'}</div>${contents[active]()}<p id="panel-status" role="status"></p>`;
+  panel.innerHTML = active === 'title' ? titleScreen() :
+    `<div class="panel-head"><h2 id="panel-title">${titles[active]}</h2>${active === 'careers' ? '' : button('close', icon('close'))}</div>${contents[active]()}<p id="panel-status" role="status"></p>`;
+  panel.querySelector('[data-action="close"]')?.setAttribute('aria-label', 'Close');
+  panel.toggleAttribute('data-title', active === 'title');
+  panel.toggleAttribute('data-phone', active === 'phone');
+  panel.setAttribute('aria-label', active === 'title' ? 'Bum to Billionaire title screen' : titles[active]);
+  panel.querySelectorAll('[data-notice]').forEach(element => { element.textContent = notifications[Number(element.dataset.notice)].text; });
   panel.toggleAttribute('data-laptop', active === 'laptop');
   panel.toggleAttribute('data-careers', active === 'careers');
-  panel.setAttribute('aria-labelledby', 'panel-title');
-  $('panel-status').textContent = state.lastMessage;
+  if ($('panel-status')) $('panel-status').textContent = state.lastMessage;
   const ledger = $('ledger');
   if (ledger) {
     for (const item of state.ledger) {
@@ -213,7 +281,7 @@ function renderPanel() {
       ledger.append(row);
     }
   }
-  if (state.failed) {
+  if (state.failed && active !== 'title') {
     panel.querySelectorAll('[data-action], form button').forEach(control => {
       control.disabled = !['close', 'restart', 'mute'].includes(control.dataset.action);
     });
@@ -222,6 +290,7 @@ function renderPanel() {
 
 function open(id, station) {
   active = id;
+  $('world').classList.toggle('title-mode', id === 'title');
   keys.clear();
   resetJoystick();
   if (room) {
@@ -235,6 +304,23 @@ function open(id, station) {
 function change(action, value) {
   const previous = state;
   state = perform(state, action, value);
+  if (state.shipped > previous.shipped) {
+    const milestone = state.shipped === 1 || state.shipped === 5;
+    const proceeds = state.business - previous.business;
+    reward((proceeds > 0 ? '+' : '') + money(proceeds), milestone ? (state.shipped === 1 ? 'FIRST SHIPMENT' : 'FIVE SHIPMENTS') : 'DISPATCH COMPLETE');
+    notification('CARRIER', `Parcel accepted · ${state.shipped} shipped`);
+    if (milestone) play('reward');
+  } else if (state.agency.sales > previous.agency.sales) {
+    const proceeds = state.business - previous.business;
+    reward((proceeds > 0 ? '+' : '') + money(proceeds), 'COMMISSION DEPOSITED');
+    notification('JUNIPER AGENCY', 'The commission has cleared.');
+  } else if (state.office && !previous.office) {
+    reward('Annex unlocked', 'WORKSPACE EXPANDED');
+    notification('PROPERTY', 'The annex is ready. Walk into your new workspace.');
+  }
+  if (state.orders.length > previous.orders.length && state.shipped === previous.shipped) {
+    notification('ORDER DESK', `${state.orders.length} active orders · check the workbench.`);
+  }
   refresh();
   const animated = {
     pack: packedCount() > previous.orders.filter(order => order.packed).length,
@@ -269,6 +355,17 @@ function useStation(station = nearby) {
 }
 
 $('menu').addEventListener('click', () => open('menu'));
+$('phone').addEventListener('click', () => open('phone'));
+$('clock').addEventListener('click', event => {
+  const button = event.target.closest('[data-speed]');
+  if (!button) return;
+  timeSpeed = Number(button.dataset.speed);
+  for (const control of $('clock').querySelectorAll('[data-speed]')) {
+    control.setAttribute('aria-pressed', Number(control.dataset.speed) === timeSpeed);
+  }
+  play();
+});
+document.addEventListener('visibilitychange', () => ambientAudio(!document.hidden && !muted && state.venue && active !== 'title'));
 interact.addEventListener('click', () => useStation());
 objectiveButton.addEventListener('click', () => { if (marker && !state.failed) room?.goTo(marker); });
 $('camera').addEventListener('click', event => {
@@ -302,7 +399,7 @@ canvas.addEventListener('wheel', event => {
 panel.addEventListener('close', () => {
   if (active === 'laptop' && !panel.open) room?.clearAction();
 });
-panel.addEventListener('cancel', event => { if (!state.venue) event.preventDefault(); });
+panel.addEventListener('cancel', event => { if (!state.venue || active === 'title') event.preventDefault(); });
 panel.addEventListener('change', event => {
   if (event.target.id !== 'product' || !Object.hasOwn(products, event.target.value)) return;
   selected = event.target.value;
@@ -319,8 +416,30 @@ panel.addEventListener('click', event => {
     return;
   }
   const action = control.dataset.action;
-  if (action === 'close') panel.close();
-  else if (action === 'finances') open('finances');
+  if (action === 'enter') {
+    ambientAudio(!muted);
+    if (!state.venue) open('careers');
+    else if (state.failed) open('menu');
+    else {
+      active = undefined;
+      $('world').classList.remove('title-mode');
+      panel.close();
+    }
+  } else if (['phone-go', 'phone-desk', 'phone-carrier'].includes(action)) {
+    const station = action === 'phone-desk' ? stations[0] :
+      action === 'phone-carrier' ? stations.find(item => item.id === 'storage') : marker;
+    if (action !== 'phone-go') {
+      play('greet');
+      notification(action === 'phone-desk' ? 'SUPPLIER' : 'CARRIER',
+        action === 'phone-desk' ? 'Local and wholesale quotes are available at your workstation.'
+          : 'Bring your ready parcel to the shipping shelf for collection.');
+    }
+    if (station) {
+      panel.close();
+      room?.goTo(station);
+    }
+  } else if (action === 'close') panel.close();
+  else if (action === 'finances' || action === 'credits') open(action);
   else if (action === 'start' || action === 'travel') {
     change(action, control.dataset.value);
     if (state.venue) panel.close();
@@ -336,6 +455,7 @@ panel.addEventListener('click', event => {
     }
   } else if (action === 'mute') {
     muted = !muted;
+    ambientAudio(!muted);
     renderPanel();
   } else if (action === 'buy' || action === 'wholesale') {
     change('buy', { product: selected, supplier: action === 'wholesale' ? 'wholesale' : 'local' });
@@ -405,8 +525,9 @@ try {
       interact.disabled = !near || state.failed;
       interact.textContent = near ? `Use ${near.name}` : 'Approach an object';
     }
+    room.setPresentation(active === 'title', timeSpeed);
     if (!busy && !panel.open && !state.failed && !document.hidden) {
-      elapsed += seconds;
+      elapsed += seconds * timeSpeed;
       if (elapsed >= 2.5) {
         elapsed -= 2.5;
         change('tick');
@@ -414,7 +535,7 @@ try {
     }
   }, useStation);
   refresh();
-  if (!state.venue) open('careers');
+  open('title');
 } catch (error) {
   console.error(error);
   message.textContent = 'The game needs WebGL. Try opening this link in Safari or another current browser.';

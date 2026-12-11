@@ -26,3 +26,12 @@ Tap furniture to walk over and interact. The objective button guides the first s
 Choose e-commerce or real estate agency at the start. The other career cards are in development. In e-commerce, run the store from the laptop and walk to the packing desk and shelf to fulfill orders. As an agent, sign a listing, network for free or advertise, host a showing, and negotiate at the closing table. Open another venture and travel between locations from the career menu.
 
 The finance panel tracks cash-basis activity since 0.4, credit and an indicative valuation. Economy changes follow the shared simulation clock. The real estate career uses fictional listings, prices, and broker terms. Tests cover business rules independently of the renderer and smoke-test both venues with touch input.
+
+
+## First Mile playtest
+
+Version 0.6 puts the e-commerce career in a textured street-facing studio. A supplier or carrier call on the phone routes the player to the relevant station. The clock supports pause, normal and 3× speed. Agency retains its existing deal loop and locations.
+
+First Mile imports the most recent earlier save in the same browser once, then writes to a release-specific key. Previous versions remain available at `/playtest/versions/`. See [asset licenses](ASSET-LICENSES.md) for all third-party art and [mobile gameplay captures](docs/playtests/0.6/README.md) for the inspected renders.
+
+Run `node scripts/capture.mjs` against a running preview for an iPhone-sized screenshot pass. Use `PLAYTEST_URL`, `CAPTURE_DIR` and `CAPTURE_PREFIX` to select the build and output path.

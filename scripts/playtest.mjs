@@ -16,16 +16,17 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => { Math.random = () => 0.01; });
   await page.goto(url);
-  await page.getByText('$500.00', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 
   async function click(name) {
     await page.getByRole('button', { name, exact: true }).tap();
   }
 
+  await click('Start career');
   await click('Start as e-commerce entrepreneur');
-  // Tap the laptop itself. The guide is used for the remaining tutorial steps.
-  await page.touchscreen.tap(163, 230);
+  await page.getByText('$500.00', { exact: true }).waitFor();
+  await click('Pause clock');
+  await click('Open laptop → Bank → Invest $100');
   await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
   await page.getByRole('tab', { name: 'Bank' }).tap();
   await click('Invest $100');
@@ -47,8 +48,13 @@ try {
   await page.getByRole('heading', { name: 'Shipping shelf' }).waitFor({ timeout: 15000 });
   await click(/^Ship one parcel/);
   await page.locator('#message').filter({ hasText: 'Order #1 shipped' }).waitFor();
+  if (process.env.CAPTURE_DIR) {
+    await page.locator('#reward strong').waitFor({ state: 'attached' });
+    await page.screenshot({ path: process.env.CAPTURE_DIR + '/dispatch-portrait.png' });
+  }
   await page.getByText('$52.68', { exact: true }).waitFor();
   await page.reload();
+  await click('Continue career');
   await page.getByText('$52.68', { exact: true }).waitFor();
 
   await page.setViewportSize({ width: 844, height: 390 });
@@ -59,13 +65,15 @@ try {
   await page.getByRole('heading', { name: 'Career menu' }).waitFor();
   await page.setViewportSize({ width: 390, height: 664 });
   await page.evaluate(() => {
-    const key = 'btb-entrepreneur-v3';
+    const key = 'btb-first-mile-v3';
     const save = JSON.parse(localStorage.getItem(key));
     localStorage.setItem(key, JSON.stringify({ ...save, business: 26500, shipped: 5 }));
   });
   await page.reload();
+  await click('Continue career');
   await page.getByText('$265.00', { exact: true }).waitFor();
-  await page.touchscreen.tap(163, 230);
+  await click('Open phone');
+  await click('Call supplier');
   await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
   await page.getByRole('tab', { name: 'Property' }).tap();
   await click('Lease studio office');
@@ -90,6 +98,7 @@ try {
   await click('Send counteroffer');
   await page.locator('#message').filter({ hasText: 'Commission deposited' }).waitFor();
   await page.reload();
+  await click('Continue career');
   await click('Choose a listing at the agency desk');
   await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 15000 });
   assert.deepEqual(errors, []);

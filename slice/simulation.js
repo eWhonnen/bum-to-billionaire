@@ -6,8 +6,8 @@ import {
   stockOf, suppliers, totalStock, unitCost,
 } from './catalog.js';
 
-export const SAVE_KEY = 'btb-entrepreneur-v3';
-const LEGACY_SAVE_KEYS = ['btb-bedroom-v2', 'btb-bedroom-v1'];
+export const SAVE_KEY = 'btb-first-mile-v3';
+const LEGACY_SAVE_KEYS = ['btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
 export const money = cents => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD',
 }).format(cents / 100);

@@ -1,0 +1,305 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { media, placeModel, rig } from './assets.js';
+import { products, stockOf } from './catalog.js';
+
+export const storefrontBlocks = [
+  [-3.54, -1.56, -3.03, -2.16], [-1.35, 0.52, -3.03, -2.16],
+  [0.77, 2.04, -3.05, -2.20], [2.58, 3.85, -2.27, -1.34],
+  [-3.88, -2.63, 0.52, 1.57], [2.91, 3.78, 0.76, 1.66],
+];
+
+export const founderClips = { idle: 'Idle', walk: 'Walk', work: 'Interact', cheer: 'Wave' };
+const visitorClips = { idle: 'Female_Idle', walk: 'Female_Walk', work: 'Female_Clapping' };
+
+function batchFixtures(group) {
+  const batches = new Map();
+  for (const mesh of group.children) {
+    if (!mesh.isMesh || mesh.geometry.type !== 'BoxGeometry' || mesh.material.transparent) continue;
+    const batch = batches.get(mesh.material) ?? [];
+    batch.push(mesh);
+    batches.set(mesh.material, batch);
+  }
+  for (const [material, meshes] of batches) {
+    if (meshes.length < 3) continue;
+    const parts = meshes.map(mesh => {
+      mesh.updateMatrix();
+      return mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    });
+    const combined = new T.Mesh(mergeGeometries(parts), material);
+    combined.castShadow = combined.receiveShadow = true;
+    group.add(combined);
+    for (const part of parts) part.dispose();
+    for (const mesh of meshes) group.remove(mesh);
+  }
+}
+
+export function buildStorefront({ box, round, texture }) {
+  const root = new T.Group();
+  const annex = new T.Group();
+  root.add(annex);
+  annex.visible = false;
+  const pending = [];
+  const prop = (...args) => {
+    const result = placeModel(...args);
+    pending.push(result.ready);
+    return result;
+  };
+  const loader = new T.TextureLoader();
+  function tiled(file, x, y) {
+    const map = loader.load(media(file));
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(x, y);
+    map.anisotropy = 4;
+    return map;
+  }
+
+  const oak = new T.MeshStandardMaterial({ map: tiled('wood_floor.webp', 3.2, 2.4),
+    color: '#d8c6ae', roughness: 0.77 });
+  const brickMap = tiled('brick_wall_001.webp', 3, 1.9);
+  const brick = new T.MeshStandardMaterial({ map: brickMap, bumpMap: brickMap, bumpScale: 0.034, color: '#d2b8a3' });
+  const plaster = '#283d41';
+  const metal = '#172c30';
+  const brass = '#baa571';
+  const warm = new T.MeshStandardMaterial({ color: '#ffe6b7', emissive: '#ffbb6d', emissiveIntensity: 1.15 });
+  const cyan = new T.MeshStandardMaterial({ color: '#9ae1d6', emissive: '#5aa8a7', emissiveIntensity: 0.53 });
+
+  box(root, 0, -0.18, 0, 8.40, 0.33, 6.34, oak);
+  box(root, -4.13, 1.55, 0.02, 0.18, 3.10, 6.32, brick);
+  box(root, 0, 1.53, -3.15, 8.42, 3.06, 0.16, plaster);
+  box(root, 0, 0.12, -3.03, 8.09, 0.20, 0.08, metal);
+  box(root, -4.0, 0.14, 0, 0.08, 0.18, 6.10, metal);
+  box(root, 0, 3.08, -3.15, 8.45, 0.13, 0.30, '#556161');
+  box(root, -4.1, 3.08, 0, 0.26, 0.13, 6.34, '#556161');
+
+  const sign = texture(768, 288, (ctx, width, height) => {
+    ctx.fillStyle = '#172d31';
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = '#5d8b85';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(11, 11, width - 22, height - 22);
+    ctx.fillStyle = '#f3d49b';
+    ctx.font = '900 115px sans-serif';
+    ctx.fillText('FIRST MILE', 54, 142);
+    ctx.fillStyle = '#add0c2';
+    ctx.font = '700 31px sans-serif';
+    ctx.letterSpacing = '10px';
+    ctx.fillText('FULFILLMENT STUDIO', 63, 215);
+  });
+  const signMaterial = new T.MeshStandardMaterial({ map: sign, emissiveMap: sign, emissive: '#c9e8d8', emissiveIntensity: 0.27 });
+  box(root, -0.18, 2.27, -3.035, 2.98, 1.1, 0.06, signMaterial);
+  const glass = new T.MeshPhysicalMaterial({ color: '#9baeb6', metalness: 0.21, roughness: 0.21,
+    transparent: true, opacity: 0.31, depthWrite: false });
+  for (const x of [-2.73, 2.78]) {
+    box(root, x, 1.92, -3.02, 1.52, 1.75, 0.055, metal);
+    box(root, x, 1.92, -2.975, 1.40, 1.62, 0.020,
+      new T.MeshStandardMaterial({ color: '#5e8292', emissive: '#466271', emissiveIntensity: 0.43, roughness: 0.25 }));
+    for (let i = 0; i < 4; i++) {
+      const h = 0.18 + (i * 7 % 5) * 0.16;
+      box(root, x - 0.51 + i * 0.32, 1.11 + h / 2, -2.956, 0.27, h, 0.012, '#587280');
+    }
+    box(root, x, 1.92, -2.944, 0.029, 1.62, 0.030, metal);
+    box(root, x, 1.86, -2.944, 1.45, 0.036, 0.032, metal);
+    box(root, x, 1.92, -2.925, 1.39, 1.62, 0.013, glass);
+    box(root, x, 1.06, -2.88, 1.65, 0.06, 0.25, '#69706b');
+  }
+
+  // The open front leaves the work floor readable at phone scale.
+  for (const x of [-3.20, 2.88]) {
+    box(root, x, 0.20, 2.91, 1.59, 0.39, 0.13, plaster);
+    box(root, x, 0.40, 2.91, 1.63, 0.08, 0.18, brass);
+  }
+  box(root, 0.09, 0.008, 2.62, 1.72, 0.034, 0.65, '#50675c');
+  box(root, 0.06, -0.19, 3.20, 2.44, 0.16, 0.46, '#96988e');
+  box(root, -0.15, -0.51, 2.30, 72.0, 0.26, 56.0, '#495c5e');
+  box(root, -0.15, -0.30, 3.99, 32.50, 0.16, 1.40, '#7e8a87');
+  box(root, -0.15, -0.37, 6.33, 35.00, 0.16, 3.32, '#27363d');
+  box(root, -0.15, -0.30, 4.71, 16.60, 0.16, 0.09, '#adb4a2');
+  for (let i = -13; i <= 13; i++) {
+    box(root, i * 1.22, -0.214, 4.03, 0.014, 0.008, 1.35, '#576663');
+    if (i % 2 === 0) box(root, i * 1.24, -0.28, 6.40, 0.97, 0.014, 0.046, '#bca77d');
+  }
+  for (let i = 0; i < 6; i++) box(root, 3.34 + i * 0.26, -0.274, 5.76, 0.15, 0.012, 1.81, '#a2b1a8');
+  for (const x of [-3.42, 3.43]) {
+    round(root, new T.CylinderGeometry(0.043, 0.071, 2.88, 10), metal, x, 1.23, 4.42);
+    box(root, x, 2.61, 4.14, 0.10, 0.08, 0.63, metal);
+    box(root, x, 2.55, 3.90, 0.39, 0.11, 0.32, warm);
+  }
+  prop(root, 'planter.glb', { x: 4.58, y: -0.21, z: 3.66, width: 1.83, height: 0.80, depth: 0.61, yaw: 0.11 });
+  prop(root, 'planter.glb', { x: -5.14, y: -0.21, z: 3.67, width: 1.66, height: 0.77, depth: 0.62, yaw: -0.10 });
+  prop(root, 'pallet.glb', { x: 3.29, y: 0.02, z: 1.28, width: 0.86, height: 0.116, depth: 0.75 });
+  prop(root, 'parcel.glb', { x: 3.30, y: 0.136, z: 1.28, height: 0.34, yaw: 0.12 });
+  // Neighboring façades frame the playable lot and stay outside its collision map.
+  const stone = '#59665f';
+  box(root, -6.85, 1.33, 0.55, 4.67, 3.29, 4.24, '#647371');
+  box(root, -6.85, 3.00, 0.55, 4.88, 0.16, 4.44, '#4e6564');
+  box(root, -6.85, 2.13, 2.707, 4.71, 0.13, 0.13, brass);
+  box(root, -6.85, 0.31, 2.68, 4.70, 0.28, 0.13, stone);
+  for (const x of [-8.11, -6.77, -5.45]) {
+    box(root, x, 1.21, 2.69, 1.09, 1.51, 0.13, metal);
+    box(root, x, 1.21, 2.768, 0.92, 1.32, 0.018, '#74898a');
+    box(root, x, 1.42, 2.79, 0.98, 0.028, 0.031, metal);
+  }
+  box(root, 6.53, 1.19, -4.80, 4.52, 3.00, 2.73, '#657575');
+  box(root, 6.53, 2.74, -4.80, 4.62, 0.14, 2.89, stone);
+  for (const x of [5.05, 6.56, 8.04]) {
+    box(root, x, 1.83, -3.413, 1.23, 0.77, 0.11, '#293e44');
+    box(root, x, 1.83, -3.343, 1.10, 0.63, 0.014, '#82999b');
+  }
+  const exteriorLamp = new T.PointLight('#ffd39a', 8, 6);
+  exteriorLamp.position.set(-3.42, 2.35, 3.93);
+  root.add(exteriorLamp);
+
+  const matTexture = texture(320, 320, (ctx, w, h) => {
+    ctx.fillStyle = '#2b4347'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#b1a171'; ctx.lineWidth = 3; ctx.strokeRect(11, 11, w - 22, h - 22);
+    ctx.strokeStyle = '#557779'; ctx.lineWidth = 1;
+    for (let i = -h; i < w + h; i += 14) {
+      ctx.beginPath(); ctx.moveTo(i, 16); ctx.lineTo(i + h, h - 16); ctx.stroke();
+    }
+  });
+  box(root, -0.08, 0.007, 0.62, 4.19, 0.025, 2.70,
+    new T.MeshStandardMaterial({ map: matTexture, roughness: 0.98 }));
+  for (const [x, z, width] of [[-2.53, -2.55, 1.85], [-0.41, -2.58, 1.76], [2.89, -1.74, 1.37]]) {
+    prop(root, 'wooden_table_02/model.gltf', { x, z, width, height: 0.81, depth: 0.82 });
+  }
+  prop(root, 'wooden_bookshelf_worn/model.gltf', { x: 1.44, z: -2.67, width: 1.18, height: 2.03, depth: 0.64 });
+  prop(root, 'modern_arm_chair_01/model.gltf', { x: -3.24, z: 0.95, height: 0.89, yaw: Math.PI * 0.51 });
+  prop(root, 'coffee_table_round_01/model.gltf', { x: -3.20, z: 1.72, height: 0.44, width: 0.53, depth: 0.54 });
+  prop(root, 'parcel.glb', { x: -3.20, y: 0.445, z: 1.72, height: 0.16, yaw: 0.4 });
+  prop(root, 'parcel.glb', { x: 2.96, y: 0.812, z: -1.78, height: 0.24, yaw: -0.33 });
+  prop(root, 'parcel.glb', { x: -0.73, y: 0.82, z: -2.62, height: 0.20, yaw: 0.18 });
+  box(root, -0.15, 0.827, -2.45, 0.74, 0.017, 0.41, '#324f4c');
+  box(root, 0.15, 0.862, -2.51, 0.11, 0.06, 0.21, '#dcb568');
+  prop(root, 'plant.glb', { x: -3.21, y: 0.812, z: -2.67, height: 0.31 });
+  prop(root, 'plant.glb', { x: 3.52, y: 0.812, z: -1.89, height: 0.33, yaw: 0.9 });
+  const monitor = box(root, -2.53, 1.18, -2.73, 0.68, 0.43, 0.07, metal);
+  monitor.rotation.x = -0.06;
+  const monitorScreen = texture(384, 196, (ctx, w, h) => {
+    ctx.fillStyle = '#14373b'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#b7edda'; ctx.font = 'bold 32px sans-serif'; ctx.fillText('ORDERS', 23, 54);
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#416d6a' : '#7eaead';
+      ctx.fillRect(24, 72 + i * 24, 185 - (i * 13 % 40), 4);
+    }
+  });
+  const screen = new T.MeshStandardMaterial({ map: monitorScreen, emissiveMap: monitorScreen,
+    emissive: '#b3f2e2', emissiveIntensity: 0.73 });
+  box(root, -2.53, 1.18, -2.686, 0.61, 0.35, 0.020, screen).rotation.x = -0.06;
+  box(root, -2.53, 0.91, -2.72, 0.058, 0.14, 0.054, metal);
+  box(root, -2.53, 0.835, -2.70, 0.38, 0.031, 0.26, metal);
+  box(root, -2.54, 0.832, -2.36, 0.48, 0.021, 0.15, '#536b68');
+  for (const x of [-2.82, -0.69, 1.56]) {
+    round(root, new T.CylinderGeometry(0.018, 0.018, 0.40, 8), metal, x, 2.97, -2.03);
+    round(root, new T.ConeGeometry(0.24, 0.24, 18), metal, x, 2.72, -2.03);
+    round(root, new T.CylinderGeometry(0.21, 0.22, 0.035, 18), warm, x, 2.59, -2.03);
+  }
+  const taskLight = new T.PointLight('#ffdfb4', 14, 6);
+  taskLight.position.set(-0.91, 2.52, -1.60);
+  root.add(taskLight);
+  const edge = new T.PointLight('#90d5dc', 7, 5.6);
+  edge.position.set(2.10, 1.99, 2.40);
+  root.add(edge);
+
+  const packages = [];
+  for (let i = 0; i < 12; i++) {
+    packages.push(box(root, 1.02 + (i % 4) * 0.27, 0.30 + Math.floor(i / 4) * 0.47, -2.46,
+      0.21, 0.19, 0.28, new T.MeshStandardMaterial({ color: '#b58b59' })));
+  }
+  const ready = Array.from({ length: 3 }, (_, i) =>
+    prop(root, 'parcel.glb', { x: 2.61 + i * 0.25, y: 0.817 + i * 0.016, z: -1.67, height: 0.18, yaw: 0.11 * i }));
+  const streetParcel = prop(root, 'parcel.glb', { x: 0.77, y: -0.2, z: 4.08, height: 0.29, yaw: 0.2 });
+  streetParcel.visible = false;
+
+  box(annex, 6.46, -0.18, 0.42, 4.53, 0.33, 5.47, oak);
+  box(annex, 6.45, 1.55, -2.34, 4.54, 3.1, 0.16, brick);
+  box(annex, 6.47, 2.37, -2.235, 3.21, 0.07, 0.065, cyan);
+  prop(annex, 'wooden_table_02/model.gltf', { x: 6.97, z: -1.62, width: 2.60, height: 0.83, depth: 0.85 });
+  prop(annex, 'wooden_bookshelf_worn/model.gltf', { x: 4.99, z: -1.75, width: 0.71, height: 1.74, depth: 0.63 });
+  box(annex, 6.93, 1.14, -1.91, 0.77, 0.47, 0.08, metal);
+  box(annex, 6.93, 1.14, -1.859, 0.67, 0.37, 0.016, screen);
+  prop(annex, 'parcel.glb', { x: 7.63, y: 0.85, z: -1.58, height: 0.24 });
+  const assistant = rig(annex, 'founder.glb', founderClips, 1.66);
+  assistant.root.position.set(7.52, 0.016, -0.78);
+  assistant.root.rotation.y = Math.PI;
+  pending.push(assistant.root.ready);
+
+  const visitor = rig(root, 'visitor.glb', visitorClips, 1.67);
+  const walker = rig(root, 'founder.glb', founderClips, 1.71);
+  const courier = rig(root, 'founder.glb', founderClips, 1.67);
+  pending.push(visitor.root.ready, walker.root.ready, courier.root.ready);
+  const taxi = prop(root, 'taxi.glb', { x: -8, y: -0.28, z: 6.65, height: 1.17, yaw: Math.PI / 2, shadow: false });
+  const van = prop(root, 'carrier.glb', { x: -8, y: -0.28, z: 5.28, height: 1.57, yaw: Math.PI / 2, shadow: false });
+  van.visible = false;
+  courier.root.visible = false;
+  let previous, trafficAge = 1, visitAge = 0, serviceAge = 0, event = '';
+  let ordered = false, packed = 0;
+  const colors = Object.fromEntries(Object.entries(products).map(([id, product]) => [id, new T.Color(product.color)]));
+
+  function update(state) {
+    const stock = Object.keys(products).flatMap(id => Array(Math.min(24, Math.max(0, stockOf(state, id)))).fill(id));
+    packed = state.orders.filter(order => order.packed).length;
+    ordered = state.orders.length > 0;
+    if (previous && previous.venue === 'commerce' && state.venue === 'commerce') {
+      if (state.shipped > previous.shipped) service('dispatch');
+      else if (stock.length > previous.units) service('delivery');
+    }
+    previous = { venue: state.venue, units: stock.length, shipped: state.shipped };
+    packages.forEach((item, i) => {
+      item.visible = i < stock.length;
+      if (item.visible) item.material.color.copy(colors[stock[i]]);
+    });
+    ready.forEach((item, i) => { item.visible = i < packed; });
+    annex.visible = state.office && state.venue === 'commerce';
+  }
+  function service(kind) {
+    event = kind;
+    serviceAge = 0;
+    van.visible = true;
+    courier.root.visible = true;
+  }
+  function animate(dt, daylight, speed = 1) {
+    const time = dt * Math.max(0.7, speed);
+    trafficAge += time;
+    visitAge += time;
+    taxi.position.x = -9 + (trafficAge * 2.55 % 18);
+    walker.root.position.set(8 - (trafficAge * 1.12 % 16), -0.212, 4.42);
+    walker.root.rotation.y = -Math.PI / 2;
+    walker.update(time, 'walk');
+
+    const visit = visitAge % 22;
+    const indoors = ordered && visit < 14;
+    const crossing = visit < 5 ? visit / 5 : visit > 9 ? 1 - (visit - 9) / 5 : 1;
+    const progress = Math.max(0, Math.min(1, crossing));
+    visitor.root.position.set(indoors ? 0.14 : -8 + visit * 0.75, indoors && progress > 0.33 ? 0.027 : -0.211,
+      indoors ? 3.92 - progress * 2.71 : 3.89);
+    visitor.root.rotation.y = indoors ? (visit < 9 ? Math.PI : 0) : Math.PI / 2;
+    visitor.update(time, indoors && visit >= 5 && visit <= 9 ? 'idle' : 'walk');
+    if (event) {
+      serviceAge += time;
+      const stop = T.MathUtils.smoothstep(serviceAge, 0, 3.3);
+      const depart = T.MathUtils.smoothstep(serviceAge, 9, 13.5);
+      van.position.x = -9 + stop * 9 + depart * 9;
+      const crossing = Math.max(0, Math.min(1, (serviceAge - 3) / 2.9, (9 - serviceAge) / 2.1));
+      courier.root.visible = serviceAge > 3 && serviceAge < 9;
+      courier.root.position.set(0.67, crossing > 0.45 ? 0.025 : -0.22, 4.9 - crossing * 2.05);
+      courier.root.rotation.y = serviceAge < 7 ? Math.PI : 0;
+      courier.update(time, serviceAge > 6 && serviceAge < 7 ? 'work' : 'walk');
+      streetParcel.visible = event === 'delivery' && serviceAge > 6 && serviceAge < 9;
+      if (serviceAge > 13.5) {
+        event = '';
+        van.visible = false;
+      }
+    }
+    assistant.update(time, packed ? 'work' : 'idle');
+    taskLight.intensity = 9 + (1 - daylight) * 19;
+    exteriorLamp.intensity = 4 + (1 - daylight) * 18;
+    edge.intensity = 3 + (1 - daylight) * 11;
+    warm.emissiveIntensity = 0.45 + (1 - daylight) * 0.9;
+  }
+
+  batchFixtures(root);
+  batchFixtures(annex);
+  return { root, annex, animate, update, ready: Promise.all(pending) };
+}
