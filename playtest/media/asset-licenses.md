@@ -4,6 +4,7 @@ All source models and textures below permit commercial use. Reloading or playing
 
 | Shipped file or directory | Source and creator | License |
 | --- | --- | --- |
+| `associate.glb` | Casual2 Male from [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html) by Quaternius, distributed in-game as GLB with five retained animation clips | CC0 1.0 |
 | `founder.glb` | [Casual Character](https://poly.pizza/m/kZ3DmIoGip) by Quaternius | CC0 1.0 |
 | `visitor.glb` | [Woman Casual](https://poly.pizza/m/jpKRgGDxhk) by Quaternius | CC0 1.0 |
 | `carrier.glb` | [Truck](https://poly.pizza/m/cXw6oiFtZ8) by Quaternius | CC0 1.0 |
