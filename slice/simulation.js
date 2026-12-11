@@ -6,8 +6,8 @@ import {
   stockOf, suppliers, totalStock, unitCost,
 } from './catalog.js';
 
-export const SAVE_KEY = 'btb-first-mile-v3';
-const LEGACY_SAVE_KEYS = ['btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
+export const SAVE_KEY = 'btb-first-mile-dispatch-v3';
+const LEGACY_SAVE_KEYS = ['btb-first-mile-v3', 'btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
 export const money = cents => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD',
 }).format(cents / 100);
@@ -18,7 +18,7 @@ export function newGame(career = 'commerce') {
     accounts: { revenue: 0, expenses: 0, cashFlow: 0 }, debt: 0, agency: newAgency(), reviews: [],
     personal: 50000, business: 0, minute: 480, day: 1,
     stock: 0, price: 2900,
-    ads: 0, orders: [], shipped: 0, nextOrder: 1, failed: false,
+    ads: 0, dispatchOrder: 0, orders: [], shipped: 0, nextOrder: 1, failed: false,
     ledger: [], office: false, officeVisited: false, funded: false, shippedToday: 0,
     deliveries: [], stockByProduct: { lamp: 0, notebook: 0 },
     prices: { lamp: products.lamp.market, notebook: products.notebook.market },
@@ -44,6 +44,7 @@ export function loadGame(storage) {
       delete saved.energy;
       delete saved.happiness;
     }
+    if (saved?.version === 3 && saved.dispatchOrder === undefined) saved.dispatchOrder = 0;
     if (saved?.version === 3 && Object.entries(defaults).every(([key, value]) =>
       Array.isArray(value) ? Array.isArray(saved[key]) :
         typeof saved[key] === typeof value && (typeof value !== 'number' || Number.isFinite(saved[key])))) {
@@ -60,6 +61,7 @@ export function loadGame(storage) {
         (saved.ventures.includes(saved.venue) || (!saved.venue && !saved.ventures.length));
       const validAgency = saved.agency && ['listings', 'market', 'showing', 'offer'].includes(saved.agency.stage) &&
         (saved.agency.stage === 'listings' || Object.hasOwn(listings, saved.agency.listing));
+      if (validOrders && !saved.orders.some(order => order.id === saved.dispatchOrder && order.packed)) saved.dispatchOrder = 0;
       if (validProducts && validOrders && validDeliveries && validCareer && validAgency && saved.accounts &&
           Number.isInteger(saved.minute) && saved.minute >= 0 && saved.minute < 1440) return saved;
     }
@@ -148,7 +150,7 @@ export function perform(current, action, value, random = Math.random) {
     advance(state, minutes, random);
     if (!state.failed && !announceOrders) state.lastMessage = feedback;
   };
-  if (state.venue === 'agency' && ['buy', 'price', 'advertise', 'lease', 'visit-office', 'pack', 'ship'].includes(action)) return current;
+  if (state.venue === 'agency' && ['buy', 'price', 'advertise', 'lease', 'visit-office', 'pack', 'stage', 'handoff', 'ship'].includes(action)) return current;
   if (action.startsWith('agency-')) {
     if (state.venue !== 'agency') return current;
     agencyAction(state, action, value, time, random);
@@ -256,11 +258,23 @@ export function perform(current, action, value, random = Math.random) {
       time(30);
       break;
     }
+    case 'stage': {
+      if (state.dispatchOrder) return current;
+      const order = state.orders.find(item => item.packed);
+      if (!order) { say('Pack an order before calling the carrier.'); break; }
+      if (state.business < products[productId(order)].postage) { say('Insufficient business funds for postage.'); break; }
+      state.dispatchOrder = order.id;
+      say(`Carrier dispatched for order #${order.id}. Meet them at the loading bay.`);
+      break;
+    }
+    case 'handoff':
     case 'ship': {
-      const index = state.orders.findIndex(order => order.packed);
+      if (action === 'handoff' && (!state.dispatchOrder || state.dispatchOrder !== value)) return current;
+      const index = state.orders.findIndex(order => order.packed && (!state.dispatchOrder || order.id === state.dispatchOrder));
       if (index === -1) { say('Pack an order before shipping.'); break; }
       if (!spend('business', products[productId(state.orders[index])].postage, 'Shipping label')) break;
       const [order] = state.orders.splice(index, 1);
+      state.dispatchOrder = 0;
       entry(state, 'business', order.price, `Sale #${order.id}`, 'revenue');
       entry(state, 'business', -Math.round(order.price * 0.08), 'Marketplace fee');
       state.shipped++;

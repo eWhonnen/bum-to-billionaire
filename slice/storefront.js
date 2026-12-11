@@ -147,6 +147,37 @@ export function buildStorefront({ box, round, texture }) {
     box(root, x, 1.83, -3.413, 1.23, 0.77, 0.11, '#293e44');
     box(root, x, 1.83, -3.343, 1.10, 0.63, 0.014, '#82999b');
   }
+  const dockDeck = new T.MeshStandardMaterial({ color: '#3d5758', metalness: 0.35, roughness: 0.55 });
+  box(root, 0.05, -0.17, 3.36, 2.22, 0.14, 0.69, dockDeck);
+  for (let i = 0; i < 11; i++) {
+    box(root, -0.94 + i * 0.195, -0.095, 3.61, 0.10, 0.008, 0.11,
+      i % 2 ? '#163a40' : '#e2b55e').rotation.y = 0.25;
+  }
+  for (const x of [-1.42, 1.42]) {
+    prop(root, 'cone.glb', { x, y: -0.21, z: 4.47, height: 0.43 });
+  }
+  prop(root, 'pallet-truck.glb', { x: 3.14, z: 1.93, width: 0.67, height: 0.80, yaw: -0.29 });
+  const route = texture(512, 192, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = '#ecc679'; ctx.lineWidth = 7;
+    ctx.setLineDash([40, 14]); ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.fillStyle = '#f5cf80'; ctx.textAlign = 'center';
+    ctx.font = '900 56px sans-serif'; ctx.fillText('LOADING BAY', w / 2, 111);
+  });
+  const routePaint = new T.Mesh(new T.PlaneGeometry(2.9, 0.96),
+    new T.MeshStandardMaterial({ map: route, transparent: true, depthWrite: false, roughness: 1 }));
+  routePaint.rotation.x = -Math.PI / 2;
+  routePaint.position.set(0.08, -0.216, 4.05);
+  root.add(routePaint);
+  const signal = new T.MeshStandardMaterial({ color: '#f1a84c', emissive: '#f7a34e', emissiveIntensity: 0.25 });
+  box(root, -1.39, 0.66, 3.23, 0.13, 1.35, 0.13, metal);
+  box(root, -1.39, 1.32, 3.23, 0.19, 0.13, 0.19, signal);
+  const bayRing = new T.Mesh(new T.RingGeometry(0.29, 0.34, 36),
+    new T.MeshBasicMaterial({ color: '#a8ecc1', transparent: true }));
+  bayRing.rotation.x = -Math.PI / 2;
+  bayRing.position.set(0.64, -0.082, 3.32);
+  bayRing.visible = false;
+  root.add(bayRing);
   const exteriorLamp = new T.PointLight('#ffd39a', 8, 6);
   exteriorLamp.position.set(-3.42, 2.35, 3.93);
   root.add(exteriorLamp);
@@ -234,23 +265,27 @@ export function buildStorefront({ box, round, texture }) {
   van.visible = false;
   courier.root.visible = false;
   let previous, trafficAge = 1, visitAge = 0, serviceAge = 0, event = '';
-  let ordered = false, packed = 0;
+  let packed = 0, deliveryQueued = false, visitPending = false, visiting = false;
+  const courierHand = new T.Vector3();
   const colors = Object.fromEntries(Object.entries(products).map(([id, product]) => [id, new T.Color(product.color)]));
 
   function update(state) {
     const stock = Object.keys(products).flatMap(id => Array(Math.min(24, Math.max(0, stockOf(state, id)))).fill(id));
     packed = state.orders.filter(order => order.packed).length;
-    ordered = state.orders.length > 0;
-    if (previous && previous.venue === 'commerce' && state.venue === 'commerce') {
-      if (state.shipped > previous.shipped) service('dispatch');
-      else if (stock.length > previous.units) service('delivery');
+    if (state.venue === 'commerce' && state.orders.length > (previous?.orders ?? 0)) visitPending = true;
+    const activeDispatch = state.venue === 'commerce' && state.dispatchOrder;
+    if (activeDispatch && event !== 'pickup') service('pickup');
+    else if (!activeDispatch && event === 'pickup') service('departure');
+    if (previous?.venue === 'commerce' && state.venue === 'commerce' && stock.length > previous.units) {
+      if (event === 'pickup') deliveryQueued = true;
+      else service('delivery');
     }
-    previous = { venue: state.venue, units: stock.length, shipped: state.shipped };
+    previous = { venue: state.venue, units: stock.length, orders: state.orders.length };
     packages.forEach((item, i) => {
       item.visible = i < stock.length;
       if (item.visible) item.material.color.copy(colors[stock[i]]);
     });
-    ready.forEach((item, i) => { item.visible = i < packed; });
+    ready.forEach((item, i) => { item.visible = i < packed - Number(Boolean(activeDispatch)); });
     annex.visible = state.office && state.venue === 'commerce';
   }
   function service(kind) {
@@ -260,7 +295,7 @@ export function buildStorefront({ box, round, texture }) {
     courier.root.visible = true;
   }
   function animate(dt, daylight, speed = 1) {
-    const time = dt * Math.max(0.7, speed);
+    const time = dt * speed;
     trafficAge += time;
     visitAge += time;
     taxi.position.x = -9 + (trafficAge * 2.55 % 18);
@@ -268,30 +303,52 @@ export function buildStorefront({ box, round, texture }) {
     walker.root.rotation.y = -Math.PI / 2;
     walker.update(time, 'walk');
 
-    const visit = visitAge % 22;
-    const indoors = ordered && visit < 14;
-    const crossing = visit < 5 ? visit / 5 : visit > 9 ? 1 - (visit - 9) / 5 : 1;
-    const progress = Math.max(0, Math.min(1, crossing));
-    visitor.root.position.set(indoors ? 0.14 : -8 + visit * 0.75, indoors && progress > 0.33 ? 0.027 : -0.211,
-      indoors ? 3.92 - progress * 2.71 : 3.89);
-    visitor.root.rotation.y = indoors ? (visit < 9 ? Math.PI : 0) : Math.PI / 2;
-    visitor.update(time, indoors && visit >= 5 && visit <= 9 ? 'idle' : 'walk');
+    if (visitAge > 18) {
+      visitAge = 0;
+      visiting = visitPending;
+      visitPending = false;
+    }
+    const storefrontProgress = visiting ? Math.max(0, Math.min(1, (visitAge - 5) / 2.3, (13 - visitAge) / 2.3)) : 0;
+    const visitorX = visiting ? (visitAge < 5 ? -8 + 1.61 * visitAge : visitAge > 13 ? 0.05 + 1.61 * (visitAge - 13) : 0.05)
+      : -8 + visitAge * 0.89;
+    const visitorY = -0.21 + T.MathUtils.smoothstep(storefrontProgress, 0.18, 0.38) * 0.237;
+    visitor.root.position.set(visitorX, visitorY, 3.94 - storefrontProgress * 2.66);
+    visitor.root.rotation.y = storefrontProgress > 0 ? (visitAge < 10.7 ? Math.PI : 0) : Math.PI / 2;
+    visitor.update(time, visiting && visitAge > 7.3 && visitAge < 10.7 ? 'idle' : 'walk');
+
     if (event) {
-      serviceAge += time;
-      const stop = T.MathUtils.smoothstep(serviceAge, 0, 3.3);
-      const depart = T.MathUtils.smoothstep(serviceAge, 9, 13.5);
+      serviceAge += dt;
+      const arrived = carrierReady();
+      const live = event === 'pickup';
+      const leaving = event === 'departure';
+      const stop = leaving ? 1 : T.MathUtils.smoothstep(serviceAge, 0, 2.2);
+      const depart = leaving ? T.MathUtils.smoothstep(serviceAge, 1.7, 4.6)
+        : live ? 0 : T.MathUtils.smoothstep(serviceAge, 7.4, 11);
       van.position.x = -9 + stop * 9 + depart * 9;
-      const crossing = Math.max(0, Math.min(1, (serviceAge - 3) / 2.9, (9 - serviceAge) / 2.1));
-      courier.root.visible = serviceAge > 3 && serviceAge < 9;
-      courier.root.position.set(0.67, crossing > 0.45 ? 0.025 : -0.22, 4.9 - crossing * 2.05);
-      courier.root.rotation.y = serviceAge < 7 ? Math.PI : 0;
-      courier.update(time, serviceAge > 6 && serviceAge < 7 ? 'work' : 'walk');
-      streetParcel.visible = event === 'delivery' && serviceAge > 6 && serviceAge < 9;
-      if (serviceAge > 13.5) {
+      const out = T.MathUtils.smoothstep(serviceAge, 2.1, 4.0);
+      const back = T.MathUtils.smoothstep(serviceAge, leaving ? 0.5 : 5.9, leaving ? 2.0 : 7.6);
+      const crossing = leaving ? 1 - back : live ? out : out * (1 - back);
+      courier.root.visible = leaving ? serviceAge < 2 : serviceAge > 2.1 && (live || serviceAge < 7.6);
+      courier.root.position.set(0.81, -0.22, 4.94 - crossing * 1.22);
+      courier.root.rotation.y = leaving || (!live && serviceAge > 6) ? 0 : Math.PI;
+      courier.update(dt, leaving && serviceAge < 0.5 ? 'work' : arrived ? 'idle' : 'walk');
+      streetParcel.visible = (leaving || event === 'delivery') && courier.root.visible && courier.handPosition(courierHand);
+      if (streetParcel.visible) {
+        streetParcel.position.copy(courierHand);
+        streetParcel.position.y -= 0.07;
+      }
+      if ((!live && serviceAge > (leaving ? 4.6 : 11))) {
         event = '';
         van.visible = false;
+        streetParcel.visible = false;
+        if (deliveryQueued) { deliveryQueued = false; service('delivery'); }
       }
     }
+    bayRing.visible = carrierReady();
+    bayRing.material.opacity = 0.74 + Math.sin(serviceAge * 4.7) * 0.24;
+    signal.emissiveIntensity = event === 'pickup' ? (carrierReady() ? 1.6 : 0.8 + Math.sin(serviceAge * 9) * 0.55) : 0.25;
+    signal.color.set(carrierReady() ? '#91dcb2' : '#f1a84c');
+    signal.emissive.copy(signal.color);
     assistant.update(time, packed ? 'work' : 'idle');
     taskLight.intensity = 9 + (1 - daylight) * 19;
     exteriorLamp.intensity = 4 + (1 - daylight) * 18;
@@ -299,7 +356,9 @@ export function buildStorefront({ box, round, texture }) {
     warm.emissiveIntensity = 0.45 + (1 - daylight) * 0.9;
   }
 
+  function carrierReady() { return event === 'pickup' && serviceAge >= 4; }
+
   batchFixtures(root);
   batchFixtures(annex);
-  return { root, annex, animate, update, ready: Promise.all(pending) };
+  return { root, annex, animate, update, carrierReady, ready: Promise.all(pending) };
 }

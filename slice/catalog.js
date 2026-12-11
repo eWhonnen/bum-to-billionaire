@@ -32,16 +32,17 @@ export function dailyObjective(state) {
 }
 
 export function objective(state) {
+  if (state.office && !state.officeVisited) return { text: 'Tour your new office', station: 'officeLaptop' };
+  if (state.dispatchOrder) return { text: 'Meet the carrier at the loading bay', station: 'dock' };
+  if (state.orders.some(order => order.packed)) return { text: 'Collect parcel from the shipping shelf', station: 'storage' };
+  if (state.orders.length) return { text: state.shipped ? 'Pack the next order' : 'Pack your first order', station: 'pack' };
   if (state.shipped === 0) {
-    if (state.orders.some(order => order.packed)) return { text: 'Ship your first parcel', station: 'storage' };
-    if (state.orders.length) return { text: 'Pack your first order', station: 'pack' };
     if (totalStock(state) || state.deliveries.length) return { text: 'Check Orders or advance time', station: 'laptop' };
     if (!state.funded && state.business < 6000) return { text: 'Open laptop → Bank → Invest $100', station: 'laptop' };
     return { text: 'Open Store and buy stock', station: 'laptop' };
   }
   if (state.shipped < 5) return { text: `First five shipments · ${state.shipped}/5` };
   if (!state.office) return { text: `Office lease · ${Math.min(100, Math.floor(state.business / (office.cost + office.reserve) * 100))}% funded` };
-  if (!state.officeVisited) return { text: 'Tour your new office', station: 'officeLaptop' };
   const { goal, shipped } = dailyObjective(state);
   return { text: `Today’s shipments · ${Math.min(shipped, goal)}/${goal}` };
 }

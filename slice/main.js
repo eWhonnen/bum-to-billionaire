@@ -44,7 +44,7 @@ function play(kind = 'tap') {
   if (!audio) return;
   const notes = {
     tap: [450, 520], fail: [220, 147], pack: [167, 220, 330],
-    ship: [392, 494, 659], greet: [370, 454], sign: [392, 494, 659],
+    ship: [392, 494, 659], greet: [370, 454], stage: [313, 313, 580], sign: [392, 494, 659],
     lease: [262, 392, 523, 659], reward: [330, 440, 554, 659, 880],
   }[kind] ?? [450, 520];
   for (const [index, pitch] of notes.entries()) {
@@ -238,10 +238,11 @@ function renderPanel() {
     phone,
     credits: () => `<p>Character, truck, package and pallet by Quaternius. Taxi by Kay Lousberg. Textured models and surfaces from Poly Haven.</p>
       <p><a href="https://poly.pizza/m/wn85Xr9lM3">Planter &amp; Bushes</a> by J-Toastie and <a href="https://poly.pizza/m/PbjJ35eNTs">Small Pot Plant</a> by Nick Slough are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
+      <p><a href="https://poly.pizza/m/snDq7v3GRO">Pallet Truck</a> by KolosStudios and <a href="https://poly.pizza/m/eFQ60hneKwL">Traffic Cone</a> by Adam Marc Williams are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
       <p><a href="https://ewhonnen.github.io/bum-to-billionaire/playtest/media/asset-licenses.md">Full asset license record</a></p>`,
     laptop,
     pack: () => `<p>${state.orders.length - packedCount()} orders awaiting packing.</p>${button('pack', 'Pack one order')}`,
-    storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('ship', state.orders.some(order => order.packed) ? 'Ship one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Ship one parcel')}`,
+    storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('stage', state.orders.some(order => order.packed) ? 'Collect one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Collect one parcel')}`,
     careers: careerCards,
     agencyDesk: agencyDeskPanel,
     showing: () => state.agency.stage === 'showing'
@@ -304,6 +305,9 @@ function open(id, station) {
 function change(action, value) {
   const previous = state;
   state = perform(state, action, value);
+  if (state.dispatchOrder && !previous.dispatchOrder) {
+    notification('CARRIER', `Pickup booked · order #${state.dispatchOrder}`);
+  }
   if (state.shipped > previous.shipped) {
     const milestone = state.shipped === 1 || state.shipped === 5;
     const proceeds = state.business - previous.business;
@@ -328,7 +332,7 @@ function change(action, value) {
     greet: action === 'agency-show' && previous.agency.stage === 'showing',
     sign: action === 'agency-negotiate' && state.agency.sales > previous.agency.sales,
   };
-  const animation = action === 'agency-show' ? 'greet' : action === 'agency-negotiate' ? 'sign' : action;
+  const animation = action === 'handoff' ? 'ship' : action === 'agency-show' ? 'greet' : action === 'agency-negotiate' ? 'sign' : action;
   if (animated[animation] && !state.failed) {
     panel.close();
     room?.animate(animation, 1.45);
@@ -345,6 +349,21 @@ function change(action, value) {
 
 function useStation(station = nearby) {
   if (station && !state.failed && !panel.open) {
+    if (station.id === 'pack' && state.orders.some(order => !order.packed)) {
+      change('pack');
+      return;
+    }
+    if (station.id === 'storage' && state.orders.some(order => order.packed)) {
+      change('stage');
+      if (state.dispatchOrder) message.textContent = state.lastMessage = 'Carry the parcel to the loading bay.';
+      return;
+    }
+    if (station.id === 'dock') {
+      if (state.dispatchOrder && room.carrierReady()) change('handoff', state.dispatchOrder);
+      else if (state.dispatchOrder) message.textContent = 'The carrier is pulling in.';
+      else message.textContent = 'Collect a packed parcel from the shipping shelf to call the carrier.';
+      return;
+    }
     play();
     if (station === officeDesk) {
       state = perform(state, 'visit-office');
@@ -427,12 +446,12 @@ panel.addEventListener('click', event => {
     }
   } else if (['phone-go', 'phone-desk', 'phone-carrier'].includes(action)) {
     const station = action === 'phone-desk' ? stations[0] :
-      action === 'phone-carrier' ? stations.find(item => item.id === 'storage') : marker;
+      action === 'phone-carrier' ? stations.find(item => item.id === (state.dispatchOrder ? 'dock' : 'storage')) : marker;
     if (action !== 'phone-go') {
       play('greet');
       notification(action === 'phone-desk' ? 'SUPPLIER' : 'CARRIER',
         action === 'phone-desk' ? 'Local and wholesale quotes are available at your workstation.'
-          : 'Bring your ready parcel to the shipping shelf for collection.');
+          : 'Collect the ready parcel, then meet the carrier at the loading bay.');
     }
     if (station) {
       panel.close();
@@ -520,11 +539,18 @@ try {
       wayfinder.style.left = `${guide.x}%`;
       wayfinder.style.top = `${guide.y}%`;
     }
-    if (near !== nearby || interact.disabled !== (!near || state.failed)) {
-      nearby = near;
-      interact.disabled = !near || state.failed;
-      interact.textContent = near ? `Use ${near.name}` : 'Approach an object';
-    }
+    const label = near?.id === 'dock'
+      ? !state.dispatchOrder ? 'Loading bay' : room.carrierReady() ? 'Hand parcel to carrier' : 'Carrier approaching'
+      : near?.id === 'pack' && state.orders.some(order => !order.packed) ? 'Pack order'
+      : near?.id === 'storage' && state.orders.some(order => order.packed) ? 'Collect parcel'
+      : near ? `Use ${near.name}` : 'Approach an object';
+    const disabled = !near || state.failed || (near.id === 'dock' && state.dispatchOrder && !room.carrierReady());
+    nearby = near;
+    if (interact.disabled !== Boolean(disabled)) interact.disabled = Boolean(disabled);
+    if (interact.textContent !== label) interact.textContent = label;
+    const pickupReady = Boolean(state.dispatchOrder && room.carrierReady());
+    $('world').classList.toggle('handoff-ready', pickupReady);
+    if (pickupReady && message.textContent === 'The carrier is pulling in.') message.textContent = 'Carrier ready for handoff.';
     room.setPresentation(active === 'title', timeSpeed);
     if (!busy && !panel.open && !state.failed && !document.hidden) {
       elapsed += seconds * timeSpeed;
@@ -533,7 +559,11 @@ try {
         change('tick');
       }
     }
-  }, useStation);
+  }, station => {
+    if (station.id !== 'dock') useStation(station);
+    else if (state.dispatchOrder) message.textContent = room.carrierReady()
+      ? 'Carrier ready for handoff.' : 'The carrier is pulling in.';
+  });
   refresh();
   open('title');
 } catch (error) {

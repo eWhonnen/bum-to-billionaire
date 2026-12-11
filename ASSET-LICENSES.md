@@ -11,6 +11,8 @@ All source models and textures below permit commercial use. Reloading or playing
 | `pallet.glb` | [Pallet](https://poly.pizza/m/MwOFAOgOhg) by Quaternius | CC0 1.0 |
 | `taxi.glb` | [Taxi](https://poly.pizza/m/u5PhZQ35XG) by Kay Lousberg | CC0 1.0 |
 | `planter.glb` | [Planter & Bushes](https://poly.pizza/m/wn85Xr9lM3) by J-Toastie | CC BY 3.0 |
+| `pallet-truck.glb` | [Pallet Truck](https://poly.pizza/m/snDq7v3GRO) by KolosStudios | CC BY 3.0 |
+| `cone.glb` | [Traffic Cone](https://poly.pizza/m/eFQ60hneKwL) by Adam Marc Williams | CC BY 3.0 |
 | `plant.glb` | [Small Pot Plant](https://poly.pizza/m/PbjJ35eNTs) by Nick Slough | CC BY 3.0 |
 | `wooden_bookshelf_worn/` | [Wooden Bookshelf Worn](https://polyhaven.com/a/wooden_bookshelf_worn) by Ulan Cabanilla | CC0 1.0 |
 | `wooden_table_02/` | [Wooden Table 02](https://polyhaven.com/a/wooden_table_02) by Serhii Khromov | CC0 1.0 |

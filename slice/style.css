@@ -193,3 +193,13 @@ dialog[data-phone] .panel-head { padding-bottom: 9px; border-bottom: 1px solid v
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; }
 }
+
+.handoff-ready #interact:not(:disabled) {
+  background: #b0e6c7;
+  border-color: #b9eed3;
+  box-shadow: 0 4px 0 #509878, 0 0 18px #a4f4ba68;
+}
+
+@media (max-width: 500px) {
+  .handoff-ready #message { bottom: calc(var(--bottom) + 136px); }
+}

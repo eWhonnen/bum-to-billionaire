@@ -8,6 +8,7 @@ import { walkPath } from './navigation.js';
 export const stations = [
   { id: 'laptop', name: 'Laptop', x: -2.53, z: -1.93, prop: [-2.53, 0.85, -2.57, 1.72, 1.3, 0.84] },
   { id: 'pack', name: 'Packing desk', x: -0.45, z: -1.92, prop: [-0.33, 0.55, -2.58, 1.77, 1.1, 0.85] },
+  { id: 'dock', name: 'Loading bay', x: 0.64, z: 3.32, prop: [0.56, 0.03, 3.35, 1.54, 0.31, 0.80] },
   { id: 'storage', name: 'Shipping shelf', x: 1.34, z: -1.86, prop: [1.43, 0.83, -2.59, 1.1, 1.68, 0.65] },
 ];
 
@@ -121,7 +122,7 @@ export function createRoom(canvas, onFrame, onArrival) {
   function canWalk(x, z) {
     const inside = x > -3.86 && x < 3.86 && z > -2.88 && z < 2.87;
     const extension = officeRoom.visible && x >= 3.86 && x < 8.46 && z > -2.06 && z < 2.87;
-    const storefrontEntrance = venue !== 'agency' && Math.abs(x) < 1.0 && z >= 2.87 && z < 3.57;
+    const storefrontEntrance = venue !== 'agency' && Math.abs(x) < 1.12 && z >= 2.87 && z < 3.60;
     return (inside || extension || storefrontEntrance) && !(venue === 'agency' ? agencyBlocks : allBlocks).some(([left, right, back, front]) =>
       x > left - 0.14 && x < right + 0.14 && z > back - 0.14 && z < front + 0.14);
   }
@@ -163,7 +164,7 @@ export function createRoom(canvas, onFrame, onArrival) {
   let plannedStation, action = '', actionLeft = 0, facingStation;
   let previous = performance.now();
   let daylight = 0.55, speedMode = 1, cinematic = true;
-  let shadowTime = 0;
+  let shadowTime = 0, parcelInHand = false;
   const nightSky = new T.Color('#142231');
   const daySky = new T.Color('#4d6e76');
   function cancelWalk() {
@@ -187,7 +188,7 @@ export function createRoom(canvas, onFrame, onArrival) {
   const posePositions = {
     laptop: [-2.53, -1.92, Math.PI],
     pack: [-0.43, -1.91, Math.PI],
-    ship: [1.34, -1.93, Math.PI],
+    ship: [0.64, 3.32, 0],
     greet: [2.70, -0.74, 0.9],
     sign: [0.02, -0.86, Math.PI],
   };
@@ -256,8 +257,10 @@ export function createRoom(canvas, onFrame, onArrival) {
       }
     }
     if (fallback.root.visible) fallback.pose(seconds, now, speed, action, actionLeft);
-    founder.update(seconds, action === 'greet' ? 'cheer' : action ? 'work' : speed > 0.15 ? 'walk' : 'idle');
-    carried.visible = (action === 'pack' || action === 'ship') && founder.handPosition(hand);
+    position.y = venue !== 'agency' ? 0.027 - T.MathUtils.smoothstep(position.z, 2.9, 3.6) * 0.14 : 0.027;
+    const clip = action === 'greet' ? 'cheer' : action ? 'work' : speed > 0.15 ? 'walk' : 'idle';
+    founder.update(seconds, clip);
+    carried.visible = (parcelInHand || action === 'pack' || action === 'ship') && founder.handPosition(hand);
     if (carried.visible) {
       carried.position.copy(hand);
       carried.position.y -= 0.09;
@@ -270,7 +273,7 @@ export function createRoom(canvas, onFrame, onArrival) {
     }
     const focus = officeRoom.visible && position.x > 3.65 ? 5.45 : (zoom - 1) * position.x * 1.25;
     target.x += (focus - target.x) * ease * 0.55;
-    const zCenter = venue === 'agency' ? -0.18 : 1.02;
+    const zCenter = venue === 'agency' ? -0.18 : parcelInHand && position.z > 1.6 ? 2.22 : 1.02;
     target.z += ((zoom - 1) * position.z * 0.95 + zCenter - target.z) * ease * 0.55;
     const heading = angle + (cinematic ? Math.sin(now / 3500) * 0.071 : 0);
     camera.position.set(target.x + Math.sin(heading) * 12, 10.9, target.z + Math.cos(heading) * 12);
@@ -279,7 +282,7 @@ export function createRoom(canvas, onFrame, onArrival) {
     camera.updateMatrixWorld();
     const available = activeStations();
     if (agency.root.visible) agency.animate(seconds, now);
-    else storefront.animate(speedMode ? seconds : 0, daylight, speedMode);
+    else storefront.animate(seconds, daylight, speedMode);
     const near = available.find(item => Math.hypot(item.x - position.x, item.z - position.z) <= 0.64);
     marker.visible = Boolean(near) && !action;
     if (near) marker.position.set(near.x, 0.051, near.z);
@@ -299,6 +302,7 @@ export function createRoom(canvas, onFrame, onArrival) {
       character.position.set(-0.45, 0.027, 1);
     }
     venue = state.venue;
+    parcelInHand = venue === 'commerce' && Boolean(state.dispatchOrder);
     storefront.root.visible = venue !== 'agency';
     agency.root.visible = venue === 'agency';
     agency.update(state);
@@ -320,6 +324,7 @@ export function createRoom(canvas, onFrame, onArrival) {
     setPresentation(title, speed) { cinematic = title; speedMode = speed; },
     rotate(delta) { desiredAngle = T.MathUtils.clamp(desiredAngle + delta, 0.12, 1.17); },
     zoom(delta) { desiredZoom = T.MathUtils.clamp(desiredZoom + delta, 0.84, 1.57); },
+    carrierReady: () => storefront.carrierReady(),
     goTo(station) { walkTo(station.x, station.z, station); },
     pick(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();

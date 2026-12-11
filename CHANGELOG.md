@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 · First Mile dispatch
+
+- Added a modeled and marked loading bay, pallet truck, cones, status beacon, and curbside camera framing.
+- Replaced the sale button with on-floor packing, parcel collection and a timed courier handoff. Courier arrival continues while the simulation clock is paused. The booked parcel persists through reload until handed off.
+- Reworked order-driven visitor routes to approach the storefront, walk indoors, and leave again.
+- Preserved the original 0.6 build in the public archive.
+
 ## 0.6.0 · First Mile
 
 - Rebuilt e-commerce around a walkable street-facing fulfillment studio and office annex. Added textured furnishings, rigged human characters, skyline details, moving traffic, buyers and a courier.

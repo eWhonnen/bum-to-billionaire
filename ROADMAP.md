@@ -22,6 +22,10 @@ The e-commerce art and interaction overhaul replaces the bedroom with a street-f
 
 Courier arrival and pickups reflect actual stock deliveries and shipments. Pedestrians and traffic are local scene activity, and the visible annex assistant performs a work animation when parcels are ready. Scheduling, staffing and inventory accounting still belong to the existing simulation. The phone surfaces the current shift’s recent notices and contacts. Ambient audio and feedback are synthesized locally.
 
+## 0.6.1 · Loading bay
+
+E-commerce dispatch now has a physical handoff. The saved order identifier reserves the parcel until the player reaches the loading bay and hands it to the carrier. Signed-in services are unnecessary. Scene motion for the booked pickup follows real time, independently of the simulation clock.
+
 ## Next · Feel and device performance
 
 - Retarget task-specific clips for scanning, sealing, shelving and hand-offs. Add varied NPC appearances and richer street paths.

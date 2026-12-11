@@ -140,3 +140,17 @@ test('daily bonus pays once and the office expands storage with rent and a reser
   assert.equal(perform(filled, 'buy', undefined, quiet).stock, 23);
   assert.equal(perform({ ...filled, office: false }, 'buy', undefined, quiet).stock, 18);
 });
+
+test('a booked pickup survives reload and pays exactly once after handoff', () => {
+  const packed = { ...newGame(), business: 1200, orders: [{ id: 4, price: 2900, packed: true }] };
+  const staged = act(packed, 'stage');
+  assert.equal(staged.dispatchOrder, 4);
+  assert.equal(staged.business, 1200);
+  assert.equal(act(staged, 'handoff', 5), staged);
+  assert.deepEqual(loadGame({ getItem: key => key === SAVE_KEY ? JSON.stringify(staged) : null }), staged);
+  const shipped = act(staged, 'handoff', 4);
+  assert.equal(shipped.dispatchOrder, 0);
+  assert.equal(shipped.shipped, 1);
+  assert.equal(shipped.business, 3468);
+  assert.equal(act(shipped, 'handoff', 4), shipped);
+});

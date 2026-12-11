@@ -35,3 +35,6 @@ Version 0.6 puts the e-commerce career in a textured street-facing studio. A sup
 First Mile imports the most recent earlier save in the same browser once, then writes to a release-specific key. Previous versions remain available at `/playtest/versions/`. See [asset licenses](ASSET-LICENSES.md) for all third-party art and [mobile gameplay captures](docs/playtests/0.6/README.md) for the inspected renders.
 
 Run `node scripts/capture.mjs` against a running preview for an iPhone-sized screenshot pass. Use `PLAYTEST_URL`, `CAPTURE_DIR` and `CAPTURE_PREFIX` to select the build and output path.
+
+
+For dispatch in 0.6.1, tap an order objective to pack it at the workbench. Collect the parcel from the shelf to call the carrier. Walk to the loading bay, wait for the green signal, and hand over the parcel to receive payment. Save reload preserves a booked pickup and restarts the carrier approach.

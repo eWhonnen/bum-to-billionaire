@@ -40,13 +40,16 @@ try {
   await click('Advance 2 hours');
   await click('Close');
   await click('Pack your first order');
-  await page.getByRole('heading', { name: 'Packing desk' }).waitFor({ timeout: 15000 });
-  await click('Pack one order');
   await page.locator('#message').filter({ hasText: 'Order #1 packed' }).waitFor();
-  await page.waitForTimeout(1700);
-  await click('Ship your first parcel');
-  await page.getByRole('heading', { name: 'Shipping shelf' }).waitFor({ timeout: 15000 });
-  await click(/^Ship one parcel/);
+  await click('Collect parcel from the shipping shelf');
+  await page.getByText('$30.00', { exact: true }).waitFor();
+  await click('Meet the carrier at the loading bay');
+  const handoff = page.getByRole('button', { name: 'Hand parcel to carrier' });
+  await handoff.waitFor({ timeout: 25000 });
+  if (process.env.CAPTURE_DIR) {
+    await page.screenshot({ path: process.env.CAPTURE_DIR + '/loading-bay-portrait.png' });
+  }
+  await handoff.tap();
   await page.locator('#message').filter({ hasText: 'Order #1 shipped' }).waitFor();
   if (process.env.CAPTURE_DIR) {
     await page.locator('#reward strong').waitFor({ state: 'attached' });
@@ -65,7 +68,7 @@ try {
   await page.getByRole('heading', { name: 'Career menu' }).waitFor();
   await page.setViewportSize({ width: 390, height: 664 });
   await page.evaluate(() => {
-    const key = 'btb-first-mile-v3';
+    const key = 'btb-first-mile-dispatch-v3';
     const save = JSON.parse(localStorage.getItem(key));
     localStorage.setItem(key, JSON.stringify({ ...save, business: 26500, shipped: 5 }));
   });

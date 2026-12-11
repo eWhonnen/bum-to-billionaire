@@ -1,6 +1,6 @@
 {
   "name": "bum-to-billionaire",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Bum to Billionaire is an immersive business and life simulation tycoon game. Start with just $500, build a business from your bedroom, hire employees, develop products, manage finances, overcome real-world challenges, and grow into a billion-dollar corporate empire. Every decision matters, and success is never guaranteed.",
   "scripts": {
     "test": "node --test",
