@@ -1,2 +1,17 @@
 # bum-to-billionaire
 Bum to Billionaire is an immersive business and life simulation tycoon game. Start with just $500, build a business from your bedroom, hire employees, develop products, manage finances, overcome real-world challenges, and grow into a billion-dollar corporate empire. Every decision matters, and success is never guaranteed.
+
+## 3D bedroom playtest
+
+The original prototype is at `/`. Open `/slice/` for the Three.js playtest.
+
+- Install dependencies with `npm ci` and start the dev server with `npm run dev`.
+- Run the simulation tests with `npm test` and build both routes with `npm run build`.
+- To run the mobile Chromium smoke test, start the production preview with `npm run preview -- --port 3000 --strictPort`, install Playwright Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to a compatible installed Chromium, then run `node scripts/playtest.mjs`.
+- Use the joystick or WASD/arrow keys to walk. Approach an object and tap Interact or press E. Use the camera arrows to rotate.
+- Start at the laptop. Invest $100 in Bank, buy inventory in Store, and optionally run ads. Use **Wait 2 hours** in the career menu to advance demand. Pack at the desk and ship at the shelf.
+- The 3D career saves locally in the browser under its own versioned key. A browser profile, device, or origin change starts a separate career.
+
+Room geometry, textures, character, and sound cues are generated in project code. The game uses system fonts and the MIT-licensed Three.js runtime.
+
+See [Roadmap](ROADMAP.md) and [Changelog](CHANGELOG.md).
