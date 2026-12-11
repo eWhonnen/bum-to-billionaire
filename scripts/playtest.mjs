@@ -23,6 +23,7 @@ try {
     await page.getByRole('button', { name, exact: true }).tap();
   }
 
+  await click('Start as e-commerce entrepreneur');
   // Tap the laptop itself. The guide is used for the remaining tutorial steps.
   await page.touchscreen.tap(163, 230);
   await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
@@ -58,12 +59,12 @@ try {
   await page.getByRole('heading', { name: 'Career menu' }).waitFor();
   await page.setViewportSize({ width: 390, height: 664 });
   await page.evaluate(() => {
-    const key = 'btb-bedroom-v2';
+    const key = 'btb-entrepreneur-v3';
     const save = JSON.parse(localStorage.getItem(key));
-    localStorage.setItem(key, JSON.stringify({ ...save, business: 20500, shipped: 5 }));
+    localStorage.setItem(key, JSON.stringify({ ...save, business: 26500, shipped: 5 }));
   });
   await page.reload();
-  await page.getByText('$205.00', { exact: true }).waitFor();
+  await page.getByText('$265.00', { exact: true }).waitFor();
   await page.touchscreen.tap(163, 230);
   await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
   await page.getByRole('tab', { name: 'Property' }).tap();
@@ -72,8 +73,27 @@ try {
   await click('Tour your new office');
   await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 20000 });
   await page.getByText('Office tour complete.', { exact: false }).last().waitFor();
+  await click('Close');
+  await click('Game menu');
+  await click('Open agency · $75');
+  await click('Visit the agency');
+  await click('Choose a listing at the agency desk');
+  await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 15000 });
+  await click('Sign Juniper Studio listing');
+  await click('Network for leads · 6 hours');
+  await click('Close');
+  await click('Meet the buyer at the showing');
+  await page.getByRole('heading', { name: 'Showing terrace' }).waitFor({ timeout: 15000 });
+  await click('Host the showing');
+  await click('Negotiate the offer at the closing table');
+  await page.getByRole('heading', { name: 'Closing table' }).waitFor({ timeout: 15000 });
+  await click('Send counteroffer');
+  await page.locator('#message').filter({ hasText: 'Commission deposited' }).waitFor();
+  await page.reload();
+  await click('Choose a listing at the agency desk');
+  await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 15000 });
   assert.deepEqual(errors, []);
-  console.log('Mobile touch playtest passed: select products, fund, buy, advertise, pack, ship, reload, camera controls, landscape, lease, and office traversal.');
+  console.log('Mobile touch playtest passed: select products, fund, buy, advertise, pack, ship, reload, camera controls, landscape, office lease, diversification, agency showing, negotiation, and commission.');
 } finally {
   await browser.close();
 }

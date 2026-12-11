@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 · The Entrepreneur’s World
+
+- Replaced personal survival with career selection, business reputation, and a changing local economy.
+- Kept e-commerce and added a playable real estate agency with listings, buyer recruitment, showings, negotiation, commissions, and brokerage ownership.
+- Added a walkable agency scene, an animated buyer, and physical showing and closing stations.
+- Added a second-venture setup and travel flow. Both businesses share one clock and treasury.
+- Added cash accounting, revolving credit, operating expenses, a valuation estimate, customer reviews, and market cycles that affect pricing and demand.
+- Imported existing 0.2 and 0.3 careers into the new schema and archived the 0.3 build.
+
 ## 0.3.0
 
 - Expanded the room presentation with a full-screen HUD, procedural furnishings, fabric and plaster materials, and a jointed character with walk, idle, sit, type, eat, pack, ship, and sleep poses.

@@ -1,3 +1,5 @@
+import { economy } from './economy.js';
+
 export const products = {
   organizer: { name: 'Desk organizer', cost: 1200, market: 2900, postage: 400, demand: 0.38, color: '#aa814f' },
   lamp: { name: 'Reading lamp', cost: 1950, market: 4500, postage: 650, demand: 0.27, color: '#648c7b' },
@@ -10,7 +12,7 @@ export const suppliers = {
 };
 
 export const productId = order => order.product ?? 'organizer';
-export const unitCost = (product, supplier) => Math.round(products[product].cost * suppliers[supplier].discount);
+export const unitCost = (product, supplier, state) => Math.round(products[product].cost * suppliers[supplier].discount * (state ? economy(state.day).costs : 1));
 export const stockOf = (state, id) => id === 'organizer' ? state.stock : state.stockByProduct[id];
 export const totalStock = state => Object.keys(products).reduce((total, id) => total + stockOf(state, id), 0);
 export const priceOf = (state, id) => id === 'organizer' ? state.price : state.prices[id];

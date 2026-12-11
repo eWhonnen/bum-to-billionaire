@@ -1,3 +1,7 @@
+import { agencyObjective, commission, listings } from './agency.js';
+import { agencyStations } from './agency-room.js';
+import { careers } from './careers.js';
+import { economy, valuation } from './economy.js';
 import { createRoom, officeDesk, stations } from './room.js';
 import { loadGame, money, newGame, perform, SAVE_KEY } from './simulation.js';
 import {
@@ -13,7 +17,8 @@ const time = $('time');
 const message = $('message');
 const interact = $('interact');
 const panel = $('panel');
-const needs = ['hunger', 'energy', 'happiness'].map(id => $(id));
+const region = $('region');
+const reputation = $('reputation');
 let state = loadGame({ getItem: key => window.localStorage.getItem(key) });
 let room, nearby, active, tab = 'shop', elapsed = 0, audio, selected = 'organizer', marker;
 let muted = false;
@@ -35,7 +40,7 @@ function play(kind = 'tap') {
   if (audio.state === 'suspended') audio.resume().catch(() => {});
   const notes = {
     tap: [450, 520], fail: [220, 147], pack: [167, 220, 330],
-    ship: [392, 494, 659], sleep: [392, 330, 262], meal: [294, 370],
+    ship: [392, 494, 659], greet: [370, 454], sign: [392, 494, 659],
     lease: [262, 392, 523, 659],
   }[kind] ?? [450, 520];
   for (const [index, pitch] of notes.entries()) {
@@ -64,41 +69,92 @@ function refresh() {
   business.textContent = money(state.business);
   day.textContent = `Day ${state.day}`;
   time.textContent = `${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(state.minute % 60).padStart(2, '0')}`;
-  needs.forEach(meter => { meter.value = meter.id === 'hunger' ? 100 - state.hunger : state[meter.id]; });
+  const market = economy(state.day);
+  region.textContent = `${market.season} · ${market.conditions}`;
+  reputation.textContent = `Reputation ${state.reputation}`;
   message.textContent = state.lastMessage + (message.dataset.save ? ' Saving is unavailable.' : '');
-  const next = objective(state);
-  const target = [...stations, officeDesk].find(station => station.id === next.station);
-  marker = state.failed ? undefined : target;
-  objectiveButton.textContent = state.failed ? 'Career ended' : next.text;
+  const next = state.venue === 'agency' ? agencyObjective(state) : objective(state);
+  const target = [...stations, officeDesk, ...agencyStations].find(station => station.id === next.station);
+  marker = state.failed || !state.venue ? undefined : target;
+  objectiveButton.textContent = state.failed ? 'Career ended' : state.venue ? next.text : 'Choose a career';
   objectiveButton.disabled = !marker;
   const today = dailyObjective(state);
-  daily.textContent = today.shipped >= today.goal ? 'Daily shipping goal complete'
+  daily.textContent = state.venue === 'agency' ? `${state.agency.sales} closings · ${state.agency.brokerage ? 'Brokerage established' : state.agency.sales < 3 ? `${3 - state.agency.sales} more to qualify for a brokerage` : 'Brokerage available at the listing desk'}` : today.shipped >= today.goal ? 'Daily shipping goal complete'
     : `Today · ${today.shipped}/${today.goal} shipped · ${money(today.reward)} bonus`;
   room?.update(state);
 }
 
-const titles = { laptop: 'Shop Studio', pack: 'Packing desk', storage: 'Shipping shelf', fridge: 'Mini fridge', bed: 'Bed', menu: 'Career menu' };
-const button = (action, label) => `<button data-action="${action}">${label}</button>`;
+const titles = {
+  laptop: 'Shop Studio', pack: 'Packing desk', storage: 'Shipping shelf', menu: 'Career menu',
+  careers: 'Choose your starting career', agencyDesk: 'Listings and clients', showing: 'Showing terrace',
+  closing: 'Closing table', finances: 'Business finance',
+};
+const button = (action, label, value) => `<button data-action="${action}"${value ? ` data-value="${value}"` : ''}>${label}</button>`;
+const careerName = id => careers.find(career => career.id === id)?.name;
+const careerCards = () => `<p>Start with $500. You can open another business later.</p><div class="careers">${careers.map(career =>
+  `<article class="career"><h3>${career.name}</h3><p>${career.description}</p>
+  ${career.playable ? button('start', `Start as ${career.name.toLowerCase()}`, career.id) : '<small>In development</small>'}</article>`).join('')}</div>`;
+
+function finance() {
+  const market = economy(state.day);
+  const { revenue, expenses, cashFlow } = state.accounts;
+  return `<p>Cash revenue <strong>${money(revenue)}</strong> · Operating outflows <strong>${money(expenses)}</strong></p>
+    <p>Cash operating result <strong>${money(revenue - expenses)}</strong> · Net cash flow before owner transfers <strong>${money(cashFlow)}</strong></p>
+    <p>Indicative business value <strong>${money(valuation(state))}</strong> · Credit balance <strong>${money(state.debt)}</strong></p>
+    <div class="actions">${button('fund', 'Invest $100')}${button('withdraw', 'Draw $25')}
+    ${button('borrow', 'Borrow $100')}${button('repay', 'Repay up to $100')}</div>
+    <p class="hint">Variable credit APR ${(market.apr / 100).toFixed(2)}% · $300 credit limit. Interest accrues daily. Revenue and outflows are tracked on a cash basis since 0.4.</p>
+    <h3>Recent transactions</h3><ul class="ledger" id="ledger"></ul>`;
+}
+
+function agencyDeskPanel() {
+  const job = state.agency;
+  const listing = listings[job.listing];
+  const opportunities = Object.entries(listings).map(([id, home]) =>
+    `<article class="career"><h3>${home.name}</h3><p>Asking ${money(home.asking)} · Commission at asking ${money(commission(home.asking, job.brokerage))}</p>
+    ${button('agency-list', `Sign ${home.name} listing`, id)}</article>`).join('');
+  const marketing = listing && job.stage === 'market'
+    ? `<p>Active listing · ${listing.name}</p><div class="actions">
+       ${button('agency-lead', 'Network for leads · 6 hours', 'network')}
+       ${button('agency-lead', `Run a campaign · ${money(Math.round(listing.fee * economy(state.day).costs))}`, 'campaign')}</div>`
+    : '<p>Follow the career objective to finish the active deal.</p>';
+  return (job.stage === 'listings' ? `<div class="careers">${opportunities}</div>` : marketing + button('agency-release', 'Release active listing'))
+    + `<div class="actions">${button('finances', 'Open business finance')}${job.brokerage ? ''
+      : button('agency-brokerage', 'Open brokerage · $2,200')}</div>
+    <p class="hint">${job.brokerage ? 'You retain 2.5% of each sale and pay $20 per day in overhead.'
+      : 'Starter agents retain 1.2% of the sale. Close 3 sales to unlock a brokerage.'}</p>`;
+}
+
+function closingPanel() {
+  const job = state.agency;
+  if (job.stage !== 'offer') return '<p>Bring an active buyer offer to this table.</p>';
+  const listing = listings[job.listing];
+  const minimum = Math.round(listing.asking * listing.minimum);
+  return `<p>${listing.name} · Buyer offer <strong>${money(job.offer)}</strong></p>
+    <p>Seller reserve ${money(minimum)} · Accepting pays ${money(commission(job.offer, job.brokerage))} if the reserve is met.</p>
+    <p class="hint">A counter clears the reserve but can lose the buyer. Demand and reputation affect the odds.</p>
+    <div class="actions">${button('agency-negotiate', 'Accept and close', 'accept')}
+    ${button('agency-negotiate', 'Send counteroffer', 'counter')}</div>`;
+}
 const packedCount = () => state.orders.filter(order => order.packed).length;
 function laptop() {
   const tabs = [['shop', 'Store'], ['orders', 'Orders'], ['bank', 'Bank'], ['lease', 'Property']];
   const bar = '<div class="tabs" role="tablist" aria-label="Laptop applications">' + tabs.map(([id, label]) =>
     `<button role="tab" aria-selected="${id === tab}" data-tab="${id}">${label}</button>`).join('') + '</div>';
-  const bank = `<p>Personal <strong>${money(state.personal)}</strong> · Business <strong>${money(state.business)}</strong></p>
-    <p class="hint">Daily costs · $18 personal · $2 hosting once trading${state.office ? ' · $7 office rent' : ''}.</p>
-    <div class="actions">${button('fund', 'Invest $100')}${button('withdraw', 'Draw $25')}</div>
-    <h3>Recent transactions</h3><ul class="ledger" id="ledger"></ul>`;
+  const bank = finance();
   const orders = `<p>${state.orders.length - packedCount()} to pack · ${packedCount()} ready to ship · ${state.shipped} shipped</p>
     <p class="hint">Pack at the workbench, then ship from the shelf. Each order keeps its original sale price.</p>
     <ul class="ledger">${state.orders.map(order => `<li>#${order.id} · ${products[productId(order)].name} · ${money(order.price)} · ${order.packed ? 'Packed' : 'Awaiting packing'}</li>`).join('')}</ul>
     ${state.deliveries.length ? '<h3>Incoming inventory</h3><ul class="ledger">' + state.deliveries.map(item =>
       `<li>${item.quantity} × ${products[item.product].name} · ${item.remaining} min</li>`).join('') + '</ul>' : ''}
+    ${state.reviews.length ? '<h3>Recent customer reviews</h3><ul class="ledger">' + state.reviews.map(review =>
+      `<li>#${Number(review.order)} · ${Number(review.stars)}/5 · ${review.stars === 5 ? 'Quick fulfillment' : 'Delivery took too long'}</li>`).join('') + '</ul>' : ''}
     <div class="actions">${button('wait', 'Advance 2 hours')}</div>`;
   const product = products[selected];
   const price = priceOf(state, selected);
   const net = price - Math.round(price * 0.08) - product.postage;
-  const margin = net - product.cost;
-  const wholesaleMargin = net - unitCost(selected, 'wholesale');
+  const margin = net - unitCost(selected, 'local', state);
+  const wholesaleMargin = net - unitCost(selected, 'wholesale', state);
   const options = Object.entries(products).map(([id, item]) =>
     `<option value="${id}" ${id === selected ? 'selected' : ''}>${item.name}</option>`).join('');
   const shop = `<p><label class="picker">Product listing<select id="product">${options}</select></label></p>
@@ -107,8 +163,8 @@ function laptop() {
     <form id="price-form"><label>Listing price in USD<input name="price" type="number" inputmode="decimal" min="9" max="90" step="0.01" value="${price / 100}" required></label><button>Update price</button></form>
     <h3>Suppliers</h3>
     <p class="hint">Local · 5 units in 30 game minutes · ${money(margin)} contribution per sale.<br>Wholesale · 8 units in 3 game hours · ${money(wholesaleMargin)} contribution per sale.</p>
-    <div class="actions">${button('buy', `Buy 5 units · ${money(product.cost * suppliers.local.quantity)}`)}
-    ${button('wholesale', `Order 8 units · ${money(unitCost(selected, 'wholesale') * suppliers.wholesale.quantity)}`)}
+    <div class="actions">${button('buy', `Buy 5 units · ${money(unitCost(selected, 'local', state) * suppliers.local.quantity)}`)}
+    ${button('wholesale', `Order 8 units · ${money(unitCost(selected, 'wholesale', state) * suppliers.wholesale.quantity)}`)}
     ${button('advertise', state.ads ? 'Campaign active' : 'Run ads · $10')}</div>
     <p class="hint">Demand changes daily. Buyers compare your listing with the market price during trading hours, 08:00–22:00.</p>`;
   const lease = state.office ? '<p>Your office is open. Use the extra workspace to the right of the bedroom.</p>'
@@ -123,20 +179,37 @@ function renderPanel() {
     laptop,
     pack: () => `<p>${state.orders.length - packedCount()} orders awaiting packing.</p>${button('pack', 'Pack one order')}`,
     storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('ship', state.orders.some(order => order.packed) ? 'Ship one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Ship one parcel')}`,
-    fridge: () => `<p>Eat to reduce hunger and improve happiness.</p>${button('meal', 'Eat a meal · $6.50')}`,
-    bed: () => `<p>Sleep to refill energy. Food and daily expenses still matter as time passes.</p>${button('sleep', 'Sleep 8 hours')}`,
-    menu: () => `<p>${objective(state).text}</p><p class="hint">Tap the floor to walk or tap furniture to use it. You can also move with the joystick or WASD and press E to interact.</p>
-      <div class="actions">${button('wait', 'Wait 2 hours')}${button('mute', muted ? 'Unmute' : 'Mute')}${button('restart', 'Restart career')}</div>`,
+    careers: careerCards,
+    agencyDesk: agencyDeskPanel,
+    showing: () => state.agency.stage === 'showing'
+      ? `<p>A buyer is waiting for the ${listings[state.agency.listing].name} showing.</p>${button('agency-show', 'Host the showing')}`
+      : '<p>Schedule a showing at the listing desk to meet a buyer here.</p>',
+    closing: closingPanel,
+    finances: finance,
+    menu: () => {
+      const market = economy(state.day);
+      const ventures = careers.filter(career => career.playable).map(career => {
+        if (state.venue === career.id) return '';
+        if (state.ventures.includes(career.id)) return button('travel', `Visit ${career.id === 'agency' ? 'the agency' : 'e-commerce'}`, career.id);
+        return button('diversify', `Open ${career.id === 'agency' ? 'agency · $75' : 'e-commerce · $100'}`, career.id);
+      }).join('');
+      return `<p>${careerName(state.venue)} · ${market.region} · Local market ${market.conditions.toLowerCase()} · ${market.competitorCount} active competitors</p>
+      <p class="hint">Tap furniture to interact or use the joystick. Operating businesses share the clock and treasury. Online orders continue arriving while you visit the agency.</p>
+      <p class="hint">${market.competitors.map(rival => rival.name + ' · ' + rival.status).join('<br>')}</p>
+      <div class="actions">${button('wait', 'Wait 2 hours')}${button('finances', 'Business finance')}${ventures}
+      ${button('mute', muted ? 'Unmute' : 'Mute')}${button('restart', 'Restart career')}</div>`;
+    },
   };
-  panel.innerHTML = `<div class="panel-head"><h2 id="panel-title">${titles[active]}</h2><button data-action="close" aria-label="Close">✕</button></div>${contents[active]()}<p id="panel-status" role="status"></p>`;
+  panel.innerHTML = `<div class="panel-head"><h2 id="panel-title">${titles[active]}</h2>${active === 'careers' ? '' : '<button data-action="close" aria-label="Close">✕</button>'}</div>${contents[active]()}<p id="panel-status" role="status"></p>`;
   panel.toggleAttribute('data-laptop', active === 'laptop');
+  panel.toggleAttribute('data-careers', active === 'careers');
   panel.setAttribute('aria-labelledby', 'panel-title');
   $('panel-status').textContent = state.lastMessage;
   const ledger = $('ledger');
   if (ledger) {
     for (const item of state.ledger) {
       const row = document.createElement('li');
-      row.textContent = `Day ${item.day} · ${item.account} · ${money(item.amount)} · ${item.label}`;
+      row.textContent = `Day ${item.day} · ${item.account}${item.venue ? ' · ' + (item.venue === 'agency' ? 'Agency' : 'Commerce') : ''} · ${money(item.amount)} · ${item.label}`;
       ledger.append(row);
     }
   }
@@ -166,18 +239,19 @@ function change(action, value) {
   const animated = {
     pack: packedCount() > previous.orders.filter(order => order.packed).length,
     ship: state.shipped > previous.shipped,
-    meal: state.personal < previous.personal,
-    sleep: state.energy === 100 && !state.failed && (state.minute !== previous.minute || state.day !== previous.day),
+    greet: action === 'agency-show' && previous.agency.stage === 'showing',
+    sign: action === 'agency-negotiate' && state.agency.sales > previous.agency.sales,
   };
-  if (animated[action] && !state.failed) {
+  const animation = action === 'agency-show' ? 'greet' : action === 'agency-negotiate' ? 'sign' : action;
+  if (animated[animation] && !state.failed) {
     panel.close();
-    room?.animate(action, action === 'sleep' ? 2.2 : 1.45);
+    room?.animate(animation, 1.45);
     message.classList.remove('feedback');
     requestAnimationFrame(() => message.classList.add('feedback'));
   }
   if (action !== 'tick') {
-    const failed = state.failed || /Insufficient|need food|No orders|before shipping|shelf is full|Ship five/.test(state.lastMessage);
-    play(failed ? 'fail' : action);
+    const failed = state.failed || /Insufficient|No orders|before shipping|shelf is full|Ship five|declined|rejected|walked away|No qualified/.test(state.lastMessage);
+    play(failed ? 'fail' : animation);
   }
   if (state.failed && (!panel.open || active !== 'menu')) open('menu');
   else if (panel.open) renderPanel();
@@ -228,6 +302,7 @@ canvas.addEventListener('wheel', event => {
 panel.addEventListener('close', () => {
   if (active === 'laptop' && !panel.open) room?.clearAction();
 });
+panel.addEventListener('cancel', event => { if (!state.venue) event.preventDefault(); });
 panel.addEventListener('change', event => {
   if (event.target.id !== 'product' || !Object.hasOwn(products, event.target.value)) return;
   selected = event.target.value;
@@ -245,21 +320,26 @@ panel.addEventListener('click', event => {
   }
   const action = control.dataset.action;
   if (action === 'close') panel.close();
+  else if (action === 'finances') open('finances');
+  else if (action === 'start' || action === 'travel') {
+    change(action, control.dataset.value);
+    if (state.venue) panel.close();
+  }
   else if (action === 'restart') {
     if (window.confirm('Start a new career and replace this playtest save?')) {
-      state = newGame();
+      state = newGame('');
       elapsed = 0;
       tab = 'shop';
       selected = 'organizer';
       refresh();
-      panel.close();
+      open('careers');
     }
   } else if (action === 'mute') {
     muted = !muted;
     renderPanel();
   } else if (action === 'buy' || action === 'wholesale') {
     change('buy', { product: selected, supplier: action === 'wholesale' ? 'wholesale' : 'local' });
-  } else if (action) change(action, { fund: 10000, withdraw: 2500 }[action]);
+  } else if (action) change(action, control.dataset.value ?? { fund: 10000, withdraw: 2500 }[action]);
 });
 panel.addEventListener('submit', event => {
   event.preventDefault();
@@ -334,7 +414,8 @@ try {
     }
   }, useStation);
   refresh();
+  if (!state.venue) open('careers');
 } catch (error) {
   console.error(error);
-  message.textContent = 'The bedroom needs WebGL. Try opening this link in Safari or another current browser.';
+  message.textContent = 'The game needs WebGL. Try opening this link in Safari or another current browser.';
 }

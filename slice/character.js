@@ -1,10 +1,10 @@
 import * as T from 'three';
 
-export function createCharacter(round, box) {
+export function createCharacter(round, box, shirt = '#43726d') {
   const root = new T.Group();
   const body = new T.Group();
   root.add(body);
-  const skin = '#b98161', dark = '#323a46', shirt = '#43726d';
+  const skin = '#b98161', dark = '#323a46';
   const joint = (parent, x, y, z) => {
     const group = new T.Group();
     group.position.set(x, y, z);
@@ -60,8 +60,6 @@ export function createCharacter(round, box) {
     legs.push([hip, knee, foot]);
   }
 
-  const sandwich = box(arms[1][1], 0.006, -0.25, 0.042, 0.084, 0.038, 0.065, '#d9aa65');
-  box(sandwich, 0, 0, 0, 1.03, 0.25, 1.05, '#719456');
   const boxInHands = new T.Group();
   torso.add(boxInHands);
   box(boxInHands, 0, -0.09, 0.30, 0.27, 0.16, 0.23, '#af8054');
@@ -74,16 +72,12 @@ export function createCharacter(round, box) {
     stride += dt * (6 + speed * 3.1);
     walk += ((mode ? 0 : Math.min(speed / 2, 1)) - walk) * ease;
     const sitting = mode === 'laptop';
-    const sleeping = mode === 'sleep';
-    const reach = mode === 'pack' || mode === 'ship';
-    const eating = mode === 'meal';
-    mix(body.position, 'y', (sleeping ? 0.88 : sitting ? -0.40 : 0) + Math.sin(now * 0.003) * 0.007);
-    mix(body.rotation, 'x', sleeping ? -Math.PI / 2 : 0);
+    const reach = ['pack', 'ship', 'sign'].includes(mode);
+    mix(body.position, 'y', (sitting ? -0.40 : 0) + Math.sin(now * 0.003) * 0.007);
     mix(pelvis.position, 'y', 0.89 + Math.abs(Math.sin(stride)) * walk * 0.025);
     mix(torso.rotation, 'x', sitting ? 0.15 : reach ? 0.23 + Math.sin(phase * 7) * 0.08 : walk * 0.075);
     mix(head.rotation, 'x', sitting ? 0.19 : reach ? 0.20 : 0);
     mix(head.rotation, 'y', mode ? 0 : Math.sin(now * 0.0017) * (1 - walk) * 0.14);
-    sandwich.visible = eating;
     boxInHands.visible = mode === 'ship' || (mode === 'pack' && phase < 0.62);
     boxInHands.position.y = mode === 'ship' ? Math.sin(phase * 2.7) * 0.13 : 0;
     boxInHands.rotation.x = mode === 'ship' ? 0.16 - phase * 0.26 : -0.20;
@@ -97,8 +91,8 @@ export function createCharacter(round, box) {
       mix(foot.rotation, 'x', sitting ? 0 : -Math.max(0, -swing) * 0.33);
       mix(shoulder.rotation, 'z', (i ? 1 : -1) * (sitting || reach ? 0.15 : 0.09));
       mix(shoulder.rotation, 'x', sitting ? -0.77 + Math.sin(now / 55 + i) * 0.09
-        : reach ? -0.87 + Math.sin(phase * 8 + i) * 0.34 : eating && i ? -0.50 : -swing * 0.43);
-      mix(elbow.rotation, 'x', sitting ? -0.72 : reach ? -0.48 : eating && i ? -1.9 + Math.cos(phase * 7) * 0.19 : -0.16 - Math.max(0, swing) * 0.35);
+        : reach ? -0.87 + Math.sin(phase * 8 + i) * 0.34 : mode === 'greet' && i ? -1.06 : -swing * 0.43);
+      mix(elbow.rotation, 'x', sitting ? -0.72 : reach ? -0.48 : mode === 'greet' && i ? -0.75 + Math.cos(phase * 7) * 0.19 : -0.16 - Math.max(0, swing) * 0.35);
     }
   }
   return { root, pose };

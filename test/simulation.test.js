@@ -35,37 +35,36 @@ test('demand reserves existing inventory and cannot oversell', () => {
   assert.equal(state.orders.filter(order => !order.packed).length, state.stock);
 });
 
-test('sleep rolls the day and charges expenses to the appropriate accounts', () => {
-  const state = { ...newGame(), minute: 1260, stock: 2, energy: 7, business: 1000 };
-  const next = perform(state, 'sleep', undefined, quiet);
+test('time charges business expenses without personal survival bills', () => {
+  const state = { ...newGame(), minute: 1380, stock: 2, business: 1000 };
+  const next = perform(state, 'wait', undefined, quiet);
   assert.equal(next.day, 2);
-  assert.equal(next.minute, 300);
-  assert.equal(next.personal, 48200);
+  assert.equal(next.minute, 60);
+  assert.equal(next.personal, 50000);
   assert.equal(next.business, 800);
-  assert.equal(next.energy, 100);
-  assert(next.hunger > state.hunger);
+  assert.equal(next.accounts.expenses, 200);
 });
 
-test('bankruptcy stops clock and actions', () => {
-  const state = { ...newGame(), personal: 100, minute: 1439 };
+test('business bankruptcy stops clock and actions', () => {
+  const state = { ...newGame(), business: 100, stock: 1, minute: 1439 };
   const finish = act(state, 'tick');
   assert.equal(finish.failed, true);
   assert.match(finish.lastMessage, /Bankruptcy/);
   assert.equal(act(finish, 'wait'), finish);
 });
 
-test('restrictions preserve stock and prevent unpaid shipping or meals', () => {
-  const state = { ...newGame(), personal: 0, orders: [{ id: 1, price: 2900, packed: true }] };
+test('unpaid shipping keeps the item and survival chores are gone', () => {
+  const state = { ...newGame(), orders: [{ id: 1, price: 2900, packed: true }] };
   assert.equal(act(state, 'ship').orders.length, 1);
-  assert.equal(act(state, 'meal').hunger, state.hunger);
-  assert.match(act({ ...state, energy: 1 }, 'ship').lastMessage, /need food or rest/);
+  assert.equal(act(state, 'meal'), state);
+  assert.equal(act(state, 'sleep'), state);
 });
 
 test('valid saves load, and malformed or inaccessible saves start clean', () => {
   const saved = act(newGame(), 'fund', 10000);
   assert.deepEqual(loadGame({ getItem: key => key === SAVE_KEY && JSON.stringify(saved) }), saved);
-  assert.deepEqual(loadGame({ getItem: () => '{"version":1}' }), newGame());
-  assert.deepEqual(loadGame({ getItem: () => { throw Error('blocked'); } }), newGame());
+  assert.deepEqual(loadGame({ getItem: () => '{"version":1}' }), newGame(''));
+  assert.deepEqual(loadGame({ getItem: () => { throw Error('blocked'); } }), newGame(''));
 });
 
 test('physical action feedback survives a new order in the same hour', () => {

@@ -1,3 +1,4 @@
+import { agencyBlocks, agencyStations, buildAgency } from './agency-room.js';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCharacter } from './character.js';
@@ -6,8 +7,6 @@ import { walkPath } from './navigation.js';
 
 export const stations = [
   { id: 'laptop', name: 'Laptop', x: -2.53, z: -1.93, prop: [-2.53, 0.85, -2.57, 1.72, 1.3, 0.84] },
-  { id: 'bed', name: 'Bed', x: 2.08, z: -0.85, prop: [3.12, 0.41, -1.07, 1.61, 0.86, 2.61] },
-  { id: 'fridge', name: 'Mini fridge', x: -2.80, z: 1.15, prop: [-3.58, 0.53, 1.22, 0.88, 1.1, 0.93] },
   { id: 'pack', name: 'Packing desk', x: -0.45, z: -1.92, prop: [-0.33, 0.55, -2.58, 1.77, 1.1, 0.85] },
   { id: 'storage', name: 'Shipping shelf', x: 1.34, z: -1.86, prop: [1.43, 0.83, -2.59, 1.1, 1.68, 0.65] },
 ];
@@ -233,12 +232,17 @@ export function createRoom(canvas, onFrame, onArrival) {
     leaf.rotation.set(Math.cos(angle) * 0.76, angle, Math.sin(angle) * 0.76);
   }
 
-  function chair(parent, x, z) {
+  function chair(host, x, z) {
+    const parent = new T.Group();
+    host.add(parent);
+    parent.position.set(x, 0, z);
+    x = z = 0;
     box(parent, x, 0.47, z, 0.48, 0.08, 0.47, '#57655d');
     box(parent, x, 0.71, z + 0.21, 0.46, 0.44, 0.068, '#65766d');
     for (const dx of [-0.19, 0.19]) {
       for (const dz of [-0.18, 0.18]) box(parent, x + dx, 0.22, z + dz, 0.049, 0.44, 0.049, '#676057');
     }
+    return parent;
   }
   chair(room, -2.53, -1.96);
   box(room, -0.82, 0.89, -2.64, 0.29, 0.12, 0.19, '#54636b');
@@ -265,6 +269,12 @@ export function createRoom(canvas, onFrame, onArrival) {
     box(officeRoom, 6 + i * 0.34, 2.03 + (i % 2) * 0.31, -2.18, 0.20, 0.24, 0.014,
       i % 2 ? '#c3976e' : '#8eada0').rotation.z = (i - 2) * 0.09;
   }
+  const agency = buildAgency(box, round, chair, texture);
+  scene.add(agency.root);
+  agency.root.visible = false;
+  let venue = '';
+  const commerceStations = [...stations, officeDesk];
+  const activeStations = () => venue === 'agency' ? agencyStations : officeRoom.visible ? commerceStations : stations;
   const { root: character, pose } = createCharacter(round, box);
   character.position.set(-0.45, 0.027, 1.0);
   scene.add(character);
@@ -300,7 +310,7 @@ export function createRoom(canvas, onFrame, onArrival) {
   function canWalk(x, z) {
     const inside = x > -3.86 && x < 3.86 && z > -2.88 && z < 2.87;
     const extension = officeRoom.visible && x >= 3.86 && x < 8.46 && z > -2.06 && z < 2.87;
-    return (inside || extension) && !allBlocks.some(([left, right, back, front]) =>
+    return (inside || extension) && !(venue === 'agency' ? agencyBlocks : allBlocks).some(([left, right, back, front]) =>
       x > left - 0.14 && x < right + 0.14 && z > back - 0.14 && z < front + 0.14);
   }
   let baseSpan = 9;
@@ -325,7 +335,7 @@ export function createRoom(canvas, onFrame, onArrival) {
   const hits = new Map();
   const waypoints = [];
   const hitMaterial = new T.MeshBasicMaterial();
-  for (const station of [...stations, officeDesk]) {
+  for (const station of [...commerceStations, ...agencyStations]) {
     const [x, y, z, w, h, d] = station.prop;
     const hit = new T.Mesh(cube, hitMaterial);
     hit.position.set(x, y, z);
@@ -359,28 +369,21 @@ export function createRoom(canvas, onFrame, onArrival) {
   }
 
   const posePositions = {
-    sleep: [3.12, -0.40, 0],
     laptop: [-2.53, -1.92, Math.PI],
-    meal: [-2.72, 1.15, Math.PI / -2],
     pack: [-0.43, -1.91, Math.PI],
     ship: [1.34, -1.93, Math.PI],
+    greet: [2.70, -0.74, 0.9],
+    sign: [0.02, -0.86, Math.PI],
   };
-  let restPosition;
   function animate(mode, duration, station) {
     cancelWalk();
     action = mode;
     actionLeft = duration;
     facingStation = station;
-    if (mode === 'sleep') restPosition = [character.position.x, character.position.z];
   }
   function clearAction() {
     action = '';
     actionLeft = 0;
-    if (restPosition) {
-      character.position.x = restPosition[0];
-      character.position.z = restPosition[1];
-      restPosition = undefined;
-    }
   }
 
   function loop(now) {
@@ -437,14 +440,15 @@ export function createRoom(canvas, onFrame, onArrival) {
       }
     }
     pose(seconds, now, speed, action, actionLeft);
-    if (action || speed > 0.04) renderer.shadowMap.needsUpdate = true;
+    if (action || speed > 0.04 || agency.root.visible) renderer.shadowMap.needsUpdate = true;
     const focus = officeRoom.visible && position.x > 3.65 ? 5.45 : (zoom - 1) * position.x * 1.25;
     target.x += (focus - target.x) * ease * 0.55;
     target.z += ((zoom - 1) * position.z * 1.1 - 0.23 - target.z) * ease * 0.55;
     camera.position.set(target.x + Math.sin(angle) * 12, 9.4, target.z + Math.cos(angle) * 12);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    const available = officeRoom.visible ? [...stations, officeDesk] : stations;
+    const available = activeStations();
+    if (agency.root.visible) agency.animate(seconds, now);
     const near = available.find(item => Math.hypot(item.x - position.x, item.z - position.z) <= 0.64);
     marker.visible = Boolean(near) && !action;
     if (near) marker.position.set(near.x, 0.051, near.z);
@@ -455,8 +459,20 @@ export function createRoom(canvas, onFrame, onArrival) {
     renderer.render(scene, camera);
   }
   function update(state) {
-    if (officeRoom.visible !== state.office) renderer.shadowMap.needsUpdate = true;
-    officeRoom.visible = state.office;
+    const officeVisible = state.office && state.venue === 'commerce';
+    if (officeRoom.visible !== officeVisible || venue !== state.venue) renderer.shadowMap.needsUpdate = true;
+    if (venue !== state.venue) {
+      cancelWalk();
+      clearAction();
+      velocity.set(0, 0);
+      character.position.set(-0.45, 0.027, 1);
+    }
+    venue = state.venue;
+    room.visible = venue !== 'agency';
+    agency.root.visible = venue === 'agency';
+    agency.update(state);
+    officeRoom.visible = officeVisible;
+    lamp.visible = room.visible;
     if (!state.office && character.position.x > 3.86) character.position.set(-0.45, 0.027, 1.0);
     const daylight = Math.max(0, Math.sin((state.minute - 350) / 810 * Math.PI));
     ambient.intensity = 0.85 + daylight * 0.92;
@@ -492,7 +508,7 @@ export function createRoom(canvas, onFrame, onArrival) {
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(new T.Vector2((clientX - rect.left) / rect.width * 2 - 1,
         1 - (clientY - rect.top) / rect.height * 2), camera);
-      const proxies = [...hits.keys()].filter(hit => officeRoom.visible || hits.get(hit) !== officeDesk);
+      const proxies = [...hits.keys()].filter(hit => activeStations().includes(hits.get(hit)));
       const first = ray.intersectObjects(proxies, false)[0];
       if (first) {
         const station = hits.get(first.object);

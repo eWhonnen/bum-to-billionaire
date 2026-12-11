@@ -1,29 +1,35 @@
+import { agencyAction, listings, newAgency } from './agency.js';
+import { availableCareer } from './careers.js';
+import { addTransaction as entry, economy } from './economy.js';
 import {
   capacity, dailyObjective, marketPrice, occupied, office, priceOf, productId, products,
   stockOf, suppliers, totalStock, unitCost,
 } from './catalog.js';
 
-export const SAVE_KEY = 'btb-bedroom-v2';
-const LEGACY_SAVE_KEY = 'btb-bedroom-v1';
+export const SAVE_KEY = 'btb-entrepreneur-v3';
+const LEGACY_SAVE_KEYS = ['btb-bedroom-v2', 'btb-bedroom-v1'];
 export const money = cents => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD',
 }).format(cents / 100);
 
-export function newGame() {
+export function newGame(career = 'commerce') {
   return {
-    version: 2, personal: 50000, business: 0, minute: 480, day: 1,
-    hunger: 24, energy: 90, happiness: 75, stock: 0, price: 2900,
+    version: 3, venue: career, ventures: career ? [career] : [], reputation: 50,
+    accounts: { revenue: 0, expenses: 0, cashFlow: 0 }, debt: 0, agency: newAgency(), reviews: [],
+    personal: 50000, business: 0, minute: 480, day: 1,
+    stock: 0, price: 2900,
     ads: 0, orders: [], shipped: 0, nextOrder: 1, failed: false,
     ledger: [], office: false, officeVisited: false, funded: false, shippedToday: 0,
     deliveries: [], stockByProduct: { lamp: 0, notebook: 0 },
     prices: { lamp: products.lamp.market, notebook: products.notebook.market },
-    lastMessage: 'Tap the laptop to walk over. You have $500 to start.',
+    lastMessage: career === 'agency' ? 'Visit the listing desk to sign your first property.'
+      : career ? 'Tap the laptop to walk over. You have $500 to start.' : 'Choose how to invest your first $500.',
   };
 }
 
 export function loadGame(storage) {
   try {
-    const saved = JSON.parse(storage.getItem(SAVE_KEY) ?? storage.getItem(LEGACY_SAVE_KEY));
+    const saved = JSON.parse(storage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS.map(key => storage.getItem(key)).find(Boolean) ?? 'null');
     const defaults = newGame();
     if (saved?.version === 1) {
       Object.assign(saved, {
@@ -31,7 +37,14 @@ export function loadGame(storage) {
         stockByProduct: defaults.stockByProduct, prices: defaults.prices, deliveries: [],
       });
     }
-    if (saved?.version === 2 && Object.entries(defaults).every(([key, value]) =>
+    if (saved?.version === 2) {
+      const { venue, ventures, reputation, accounts, debt, agency, reviews } = defaults;
+      Object.assign(saved, { version: 3, venue, ventures, reputation, accounts, debt, agency, reviews });
+      delete saved.hunger;
+      delete saved.energy;
+      delete saved.happiness;
+    }
+    if (saved?.version === 3 && Object.entries(defaults).every(([key, value]) =>
       Array.isArray(value) ? Array.isArray(saved[key]) :
         typeof saved[key] === typeof value && (typeof value !== 'number' || Number.isFinite(saved[key])))) {
       const validProducts = ['lamp', 'notebook'].every(id =>
@@ -43,18 +56,17 @@ export function loadGame(storage) {
       const validDeliveries = saved.deliveries.every(item => item && Object.hasOwn(products, item.product) &&
         Number.isSafeInteger(item.remaining) && item.remaining > 0 &&
         Number.isSafeInteger(item.quantity) && item.quantity > 0);
-      if (validProducts && validOrders && validDeliveries && saved.minute >= 0 && saved.minute < 1440) return saved;
+      const validCareer = saved.ventures.every(availableCareer) &&
+        (saved.ventures.includes(saved.venue) || (!saved.venue && !saved.ventures.length));
+      const validAgency = saved.agency && ['listings', 'market', 'showing', 'offer'].includes(saved.agency.stage) &&
+        (saved.agency.stage === 'listings' || Object.hasOwn(listings, saved.agency.listing));
+      if (validProducts && validOrders && validDeliveries && validCareer && validAgency && saved.accounts &&
+          Number.isInteger(saved.minute) && saved.minute >= 0 && saved.minute < 1440) return saved;
     }
   } catch {
     // Browser storage may be disabled or the save may be corrupt.
   }
-  return newGame();
-}
-
-function entry(state, account, amount, label) {
-  state[account] += amount;
-  state.ledger.unshift({ day: state.day, account, amount, label });
-  state.ledger.length = Math.min(16, state.ledger.length);
+  return newGame('');
 }
 
 function failIfInsolvent(state) {
@@ -70,17 +82,18 @@ function advance(state, minutes, random) {
     const step = Math.min(remaining, 60 - (state.minute % 60), nextDelivery);
     remaining -= step;
     state.minute += step;
-    state.hunger = Math.min(100, state.hunger + step / 28);
-    state.energy = Math.max(0, state.energy - step / 24);
-    if (state.hunger > 65 || state.energy < 25) state.happiness = Math.max(0, state.happiness - step / 35);
-
     if (state.minute === 1440) {
       state.minute = 0;
       state.day++;
       state.shippedToday = 0;
-      entry(state, 'personal', -1800, 'Daily living expenses');
-      if (state.shipped || totalStock(state) || state.orders.length || state.deliveries.length) entry(state, 'business', -200, 'Shop hosting');
-      if (state.office) entry(state, 'business', -office.rent, 'Office rent');
+      if (state.shipped || totalStock(state) || state.orders.length || state.deliveries.length) entry(state, 'business', -200, 'Shop hosting', 'operations', 'commerce');
+      if (state.office) entry(state, 'business', -office.rent, 'Office rent', 'operations', 'commerce');
+      if (state.agency.brokerage) entry(state, 'business', -2000, 'Brokerage overhead', 'operations', 'agency');
+      if (state.day >= 4 && state.ventures.includes('commerce') && state.office && state.day % 9 === 0) {
+        entry(state, 'business', -1800, 'Carrier disruption surcharge', 'operations', 'commerce');
+        state.lastMessage = 'A carrier disruption added an $18 operating surcharge.';
+      }
+      if (state.debt) entry(state, 'business', -Math.ceil(state.debt * economy(state.day).apr / 3650000), 'Revolving credit interest');
       failIfInsolvent(state);
     }
 
@@ -94,13 +107,15 @@ function advance(state, minutes, random) {
     state.deliveries = state.deliveries.filter(item => item.remaining > 0);
 
     if (!state.failed && state.minute % 60 === 0 && state.minute >= 480 && state.minute <= 1320) {
+      const market = economy(state.day);
       for (const [id, product] of Object.entries(products)) {
         const reserved = state.orders.filter(order => !order.packed && productId(order) === id).length;
         if (stockOf(state, id) <= reserved) continue;
         const price = priceOf(state, id);
-        const chance = product.demand * (state.ads ? 1.9 : 1) * (marketPrice(state, id) / price) ** 2;
+        const chance = product.demand * (state.ads ? 1.9 : 1) * (marketPrice(state, id) / price) ** 2
+          * market.demand * (0.8 + 0.004 * state.reputation) * (1 - (market.competitorCount - 3) * 0.065);
         if (random() < Math.min(0.93, chance)) {
-          state.orders.push({ id: state.nextOrder++, product: id, price, packed: false });
+          state.orders.push({ id: state.nextOrder++, product: id, price, packed: false, orderedAt: state.day * 1440 + state.minute });
           state.lastMessage = `New ${product.name.toLowerCase()} order. Pack it at the workbench.`;
         }
       }
@@ -116,14 +131,16 @@ function addStock(state, id, quantity) {
 
 export function perform(current, action, value, random = Math.random) {
   if (current.failed) return current;
+  if (action === 'start') return !current.venue && availableCareer(value) ? newGame(value) : current;
+  if (!current.venue) return current;
   const state = structuredClone(current);
   const say = message => { state.lastMessage = message; };
-  const spend = (account, amount, label) => {
+  const spend = (account, amount, label, category) => {
     if (state[account] < amount) {
       say(`Insufficient ${account} funds.`);
       return false;
     }
-    entry(state, account, -amount, label);
+    entry(state, account, -amount, label, category);
     return true;
   };
   const time = (minutes, announceOrders = false) => {
@@ -131,20 +148,50 @@ export function perform(current, action, value, random = Math.random) {
     advance(state, minutes, random);
     if (!state.failed && !announceOrders) state.lastMessage = feedback;
   };
-  const physical = () => {
-    if (state.energy >= 10 && state.hunger < 95) return true;
-    say('You need food or rest before doing more physical work.');
-    return false;
-  };
+  if (state.venue === 'agency' && ['buy', 'price', 'advertise', 'lease', 'visit-office', 'pack', 'ship'].includes(action)) return current;
+  if (action.startsWith('agency-')) {
+    if (state.venue !== 'agency') return current;
+    agencyAction(state, action, value, time, random);
+    return state;
+  }
 
   switch (action) {
+    case 'travel':
+      if (!state.ventures.includes(value)) return current;
+      state.venue = value;
+      say(value === 'agency' ? 'You arrived at the real estate agency.' : 'You arrived at your e-commerce workspace.');
+      break;
+    case 'diversify': {
+      if (!availableCareer(value) || state.ventures.includes(value)) return current;
+      const fee = value === 'agency' ? 7500 : 10000;
+      if (spend('business', fee, 'New venture setup')) {
+        state.ventures.push(value);
+        say('Venture established. Visit it from the career menu.');
+      }
+      break;
+    }
+    case 'borrow':
+      if (state.debt + 10000 > 30000 || state.reputation < 45) { say('The bank declined this draw.'); break; }
+      state.debt += 10000;
+      entry(state, 'business', 10000, 'Credit draw', 'financing');
+      say('$100 drawn on your revolving business credit.');
+      break;
+    case 'repay': {
+      const amount = Math.min(state.debt, Math.max(0, state.business), 10000);
+      if (!amount) { say('No payment available.'); break; }
+      entry(state, 'business', -amount, 'Principal repayment', 'financing');
+      state.debt -= amount;
+      say(`${money(amount)} of principal repaid.`);
+      break;
+    }
+
     case 'fund':
     case 'withdraw': {
       const from = action === 'fund' ? 'personal' : 'business';
       const to = action === 'fund' ? 'business' : 'personal';
       if (!Number.isSafeInteger(value) || value <= 0) return current;
-      if (spend(from, value, 'Transfer out')) {
-        entry(state, to, value, 'Transfer in');
+      if (spend(from, value, 'Transfer out', 'transfer')) {
+        entry(state, to, value, 'Transfer in', 'transfer');
         if (action === 'fund') state.funded = true;
         say(`Transferred ${money(value)} to ${to}.`);
       }
@@ -155,7 +202,7 @@ export function perform(current, action, value, random = Math.random) {
       if (!Object.hasOwn(products, product) || !Object.hasOwn(suppliers, supplier)) return current;
       const { quantity, minutes } = suppliers[supplier];
       if (occupied(state) + quantity > capacity(state)) { say('The shelf is full. Ship orders to free space.'); break; }
-      if (!spend('business', unitCost(product, supplier) * quantity, `${products[product].name} ×${quantity}`)) break;
+      if (!spend('business', Math.round(unitCost(product, supplier, state) * quantity), `${products[product].name} ×${quantity}`)) break;
       state.deliveries.push({ product, quantity, remaining: minutes });
       say(supplier === 'local'
         ? `${quantity} units delivered to your storage shelf.`
@@ -193,20 +240,6 @@ export function perform(current, action, value, random = Math.random) {
         say('Campaign live for eight in-game hours.');
       }
       break;
-    case 'meal':
-      if (spend('personal', 650, 'Meal')) {
-        state.hunger = Math.max(0, state.hunger - 58);
-        state.happiness = Math.min(100, state.happiness + 8);
-        say('You ate a meal.');
-        time(20);
-      }
-      break;
-    case 'sleep':
-      say('You got eight hours of sleep.');
-      time(480);
-      state.energy = 100;
-      state.happiness = Math.min(100, state.happiness + 12);
-      break;
     case 'wait':
       say('Two hours passed.');
       time(120, true);
@@ -217,10 +250,8 @@ export function perform(current, action, value, random = Math.random) {
     case 'pack': {
       const order = state.orders.find(item => !item.packed);
       if (!order) { say('No orders to pack yet.'); break; }
-      if (!physical()) break;
       order.packed = true;
       addStock(state, productId(order), -1);
-      state.energy -= 5;
       say(`Order #${order.id} packed. Take it to the shipping shelf.`);
       time(30);
       break;
@@ -228,16 +259,18 @@ export function perform(current, action, value, random = Math.random) {
     case 'ship': {
       const index = state.orders.findIndex(order => order.packed);
       if (index === -1) { say('Pack an order before shipping.'); break; }
-      if (!physical()) break;
       if (!spend('business', products[productId(state.orders[index])].postage, 'Shipping label')) break;
       const [order] = state.orders.splice(index, 1);
-      entry(state, 'business', order.price, `Sale #${order.id}`);
+      entry(state, 'business', order.price, `Sale #${order.id}`, 'revenue');
       entry(state, 'business', -Math.round(order.price * 0.08), 'Marketplace fee');
       state.shipped++;
       state.shippedToday++;
       const daily = dailyObjective(state);
-      if (daily.shipped === daily.goal) entry(state, 'business', daily.reward, 'Daily marketplace bonus');
-      state.happiness = Math.min(100, state.happiness + 4);
+      if (daily.shipped === daily.goal) entry(state, 'business', daily.reward, 'Daily marketplace bonus', 'revenue');
+      const delayed = Number.isFinite(order.orderedAt) && state.day * 1440 + state.minute - order.orderedAt > 1440;
+      state.reputation = Math.max(0, Math.min(100, state.reputation + (delayed ? -2 : 1)));
+      state.reviews.unshift({ order: order.id, stars: delayed ? 2 : 5 });
+      state.reviews.length = Math.min(8, state.reviews.length);
       say(`Order #${order.id} shipped. Payment deposited.`);
       time(20);
       break;

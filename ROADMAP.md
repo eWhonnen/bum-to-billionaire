@@ -8,15 +8,21 @@ The renderer and browser input live in `slice/room.js` and `slice/main.js`. The 
 
 ## 0.3 · Immersion and office progression
 
-The current playtest adds task animation, an improved bedroom, tap navigation, and a full-screen HUD. It introduces supplier lead times, multiple products, daily shipping bonuses, and an office joined to the starter room. The first 3D release is archived under `/playtest/versions/0.2.0/`. The annualized financial model and staff systems are future work.
+This release added task animation, an improved bedroom, tap navigation, and a full-screen HUD. It introduces supplier lead times, multiple products, daily shipping bonuses, and an office joined to the starter room. The first 3D release is archived under `/playtest/versions/0.2.0/`. The annualized financial model and staff systems are future work.
 
-## Next · Progression and repeat play
+## 0.4 · The Entrepreneur’s World
 
-- Verify controls, battery use, and frame pacing on physical iPhones. Tune demand, pricing, living costs, and onboarding from playtests.
-- Tune the first office upgrade and test whether additional workspace should affect packing throughput.
-- Add hiring with wages and individual skills. Give the first employee a packing or shipping role.
-- Add multiple products, supplier lead times, variable demand, competitors, and operating reports.
-- Improve character animation and room detail. Add distinct sounds for packing, shipping, and incoming orders.
+E-commerce and real estate agency are playable. Start either with $500, establish the other in the career menu, and visit both locations. The shared clock continues generating shop demand when the player visits the agency. Survival actions and recurring personal expenses were removed.
+
+`slice/careers.js` defines the career registry, `slice/agency.js` owns agency state transitions, and `slice/economy.js` handles market conditions and shared cash accounting. This release uses one fictional region and models competitor exits, recoveries, and growth as market cycles. Credit is revolving and the finance screen uses a cash basis. Assets are built in project code.
+
+## Next · Industry depth and workforce
+
+- Build original playable loops for contracting, retail, coffee shops, and property investment. Keep their selection entries labeled while in development.
+- Add employees and managers with schedules, wages, turnover and delegated operations. Add deeper company and equipment accounting.
+- Expand from one region to multiple markets. Make rivals autonomous, add richer market shocks, and flesh out acquisition and property financing models.
+- Improve physical activity in business locations, including deliveries, staff, customer queues, and industry-specific facilities.
+- Continue testing iPhone touch controls, battery use, and frame pacing on device.
 
 ## Expansion · World and corporate operations
 

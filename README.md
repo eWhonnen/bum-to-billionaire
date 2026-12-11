@@ -16,6 +16,13 @@ Room geometry, textures, character, and sound cues are generated in project code
 
 See [Roadmap](ROADMAP.md) and [Changelog](CHANGELOG.md).
 
-The public build is at [GitHub Pages /playtest/](https://ewhonnen.github.io/bum-to-billionaire/playtest/). The [0.2 playtest archive](https://ewhonnen.github.io/bum-to-billionaire/playtest/versions/0.2.0/) keeps its original save key. The current build imports that version’s career on first load and writes to a separate key.
+The public build is at [GitHub Pages /playtest/](https://ewhonnen.github.io/bum-to-billionaire/playtest/). The [0.2 playtest archive](https://ewhonnen.github.io/bum-to-billionaire/playtest/versions/0.2.0/) keeps its original save key. The [0.3 playtest archive](https://ewhonnen.github.io/bum-to-billionaire/playtest/versions/0.3.0/) also keeps its own save key. Version 0.4 imports the newest available older career and writes to a separate key.
 
 Tap furniture to walk over and interact. The objective button guides the first sale, and the joystick and keyboard remain available. Drag horizontally or use the camera buttons to rotate. Use + and − to adjust zoom. The Property app lists the office requirements and lease. Furniture, characters, environment textures, and audio are made in code for the game.
+
+
+## The Entrepreneur’s World
+
+Choose e-commerce or real estate agency at the start. The other career cards are in development. In e-commerce, run the store from the laptop and walk to the packing desk and shelf to fulfill orders. As an agent, sign a listing, network for free or advertise, host a showing, and negotiate at the closing table. Open another venture and travel between locations from the career menu.
+
+The finance panel tracks cash-basis activity since 0.4, credit and an indicative valuation. Economy changes follow the shared simulation clock. The real estate career uses fictional listings, prices, and broker terms. Tests cover business rules independently of the renderer and smoke-test both venues with touch input.
