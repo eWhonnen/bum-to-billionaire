@@ -75,3 +75,69 @@ test('physical action feedback survives a new order in the same hour', () => {
   assert.equal(packed.orders.length, 2);
   assert.match(packed.lastMessage, /Order #1 packed/);
 });
+
+test('legacy careers keep account balances, price, inventory and orders', () => {
+  const {
+    office, officeVisited, shippedToday, funded, prices, stockByProduct, deliveries, ...legacy
+  } = newGame();
+  legacy.version = 1;
+  legacy.business = 9652;
+  legacy.price = 3100;
+  legacy.stock = 3;
+  legacy.orders = [{ id: 1, price: 2900, packed: false }];
+  const migrated = loadGame({ getItem: key => key === 'btb-bedroom-v1' ? JSON.stringify(legacy) : null });
+  assert.equal(migrated.business, legacy.business);
+  assert.equal(migrated.price, 3100);
+  assert.equal(migrated.stock, 3);
+  assert.equal(act(migrated, 'pack').stock, 2);
+  assert.deepEqual(migrated.deliveries, []);
+});
+
+test('wholesale holds shelf space and delivers at the actual lead time', () => {
+  let state = { ...newGame(), business: 25000 };
+  state = perform(state, 'buy', { product: 'notebook', supplier: 'wholesale' }, quiet);
+  assert.equal(state.business, 20840);
+  assert.equal(state.stockByProduct.notebook, 0);
+  assert.equal(state.deliveries[0].remaining, 180);
+  state = perform(state, 'wait', undefined, quiet);
+  assert.equal(state.deliveries[0].remaining, 60);
+  state = perform(state, 'wait', undefined, quiet);
+  assert.equal(state.stockByProduct.notebook, 8);
+  assert.deepEqual(state.deliveries, []);
+  assert.equal(state.stock, 0);
+});
+
+test('product demand responds to price and uses the correct shipping fee', () => {
+  const start = { ...newGame(), ads: 300, business: 1000, stockByProduct: { lamp: 3, notebook: 0 } };
+  const run = (price, random) => perform(
+    perform(start, 'price', { product: 'lamp', price }, quiet), 'wait', undefined, random);
+  assert.equal(run(9000, () => 0.25).orders.length, 0);
+  let state = run(4000, () => 0.25);
+  assert.equal(state.orders.length, 2);
+  assert.equal(state.orders[0].product, 'lamp');
+  state = perform(state, 'pack', undefined, quiet);
+  assert.equal(state.stockByProduct.lamp, 2);
+  state = perform(state, 'ship', undefined, quiet);
+  assert.equal(state.business, 1000 - 650 + 4000 - 320);
+});
+
+test('daily bonus pays once and the office expands storage with rent and a reserve', () => {
+  let state = { ...newGame(), shipped: 4, shippedToday: 1, business: 20000,
+    orders: [1, 2].map(id => ({ id, price: 2900, packed: true })) };
+  assert.equal(act(state, 'lease').office, false);
+  state = perform(state, 'ship', undefined, quiet);
+  assert.equal(state.shipped, 5);
+  assert.equal(state.business, 20000 - 400 + 2900 - 232 + 600);
+  state = perform(state, 'ship', undefined, quiet);
+  assert.equal(state.ledger.filter(item => item.label === 'Daily marketplace bonus').length, 1);
+  state = act(state, 'lease');
+  assert.equal(state.office, true);
+  assert.equal(state.business, 9136);
+  state = perform({ ...state, minute: 1439 }, 'tick', undefined, quiet);
+  assert.equal(state.business, 8236);
+  assert.equal(state.shippedToday, 0);
+  assert.equal(act(state, 'lease').business, state.business);
+  const filled = { ...state, stock: 18 };
+  assert.equal(perform(filled, 'buy', undefined, quiet).stock, 23);
+  assert.equal(perform({ ...filled, office: false }, 'buy', undefined, quiet).stock, 18);
+});

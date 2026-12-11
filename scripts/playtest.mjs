@@ -7,7 +7,11 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 });
 try {
-  const page = await browser.newPage({ ...devices['iPhone 13'] });
+  const page = await browser.newPage({
+    ...devices['iPhone 13'],
+    deviceScaleFactor: 1,
+    ignoreHTTPSErrors: process.env.PLAYTEST_CLOUD_PROXY === '1',
+  });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => { Math.random = () => 0.01; });
@@ -15,41 +19,61 @@ try {
   await page.getByText('$500.00', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 
-  const cdp = await page.context().newCDPSession(page);
-  async function walkTo(label, x, y) {
-    const rect = await page.locator('#joystick').boundingBox();
-    const point = { x: rect.x + rect.width / 2 + x * 34, y: rect.y + rect.height / 2 + y * 34 };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-    try {
-      await page.getByRole('button', { name: `Use ${label}`, exact: true }).waitFor({ timeout: 12000 });
-    } finally {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    }
-    await page.getByRole('button', { name: `Use ${label}`, exact: true }).tap();
+  async function click(name) {
+    await page.getByRole('button', { name, exact: true }).tap();
   }
-  await walkTo('Laptop', 0.03, -1);
-  await page.getByRole('tab', { name: 'Bank' }).tap();
-  await page.getByRole('button', { name: 'Invest $100' }).tap();
-  await page.getByRole('tab', { name: 'Store' }).tap();
-  await page.getByRole('button', { name: 'Buy 5 units' }).tap();
-  await page.getByRole('button', { name: 'Run ads' }).tap();
-  await page.getByRole('button', { name: 'Close' }).tap();
-  await page.getByRole('button', { name: 'Game menu' }).tap();
-  await page.getByRole('button', { name: 'Wait 2 hours' }).tap();
-  await page.getByRole('button', { name: 'Close' }).tap();
 
-  await walkTo('Packing desk', 0.96, 0.27);
-  await page.getByRole('button', { name: 'Pack one order' }).tap();
-  assert.match(await page.locator('#panel-status').textContent(), /Order #1 packed/);
-  await page.getByRole('button', { name: 'Close' }).tap();
-  await walkTo('Shipping shelf', 0.83, 0.56);
-  await page.getByRole('button', { name: 'Ship one parcel' }).tap();
-  assert.match(await page.locator('#panel-status').textContent(), /Order #1 shipped/);
+  // Tap the laptop itself. The guide is used for the remaining tutorial steps.
+  await page.touchscreen.tap(163, 230);
+  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
+  await page.getByRole('tab', { name: 'Bank' }).tap();
+  await click('Invest $100');
+  await page.getByRole('tab', { name: 'Store' }).tap();
+  await page.locator('#product').selectOption('lamp');
+  await page.getByText(/^Market price/).waitFor();
+  await page.locator('#product').selectOption('organizer');
+  await click(/^Buy 5 units/);
+  await click(/^Run ads/);
+  await page.getByRole('tab', { name: 'Orders' }).tap();
+  await click('Advance 2 hours');
+  await click('Close');
+  await click('Pack your first order');
+  await page.getByRole('heading', { name: 'Packing desk' }).waitFor({ timeout: 15000 });
+  await click('Pack one order');
+  await page.locator('#message').filter({ hasText: 'Order #1 packed' }).waitFor();
+  await page.waitForTimeout(1700);
+  await click('Ship your first parcel');
+  await page.getByRole('heading', { name: 'Shipping shelf' }).waitFor({ timeout: 15000 });
+  await click(/^Ship one parcel/);
+  await page.locator('#message').filter({ hasText: 'Order #1 shipped' }).waitFor();
   await page.getByText('$52.68', { exact: true }).waitFor();
   await page.reload();
   await page.getByText('$52.68', { exact: true }).waitFor();
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 844);
+  await click('Zoom in');
+  await click('Rotate camera right');
+  await page.getByRole('button', { name: 'Game menu' }).tap();
+  await page.getByRole('heading', { name: 'Career menu' }).waitFor();
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.evaluate(() => {
+    const key = 'btb-bedroom-v2';
+    const save = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ ...save, business: 20500, shipped: 5 }));
+  });
+  await page.reload();
+  await page.getByText('$205.00', { exact: true }).waitFor();
+  await page.touchscreen.tap(163, 230);
+  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
+  await page.getByRole('tab', { name: 'Property' }).tap();
+  await click('Lease studio office');
+  await click('Close');
+  await click('Tour your new office');
+  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 20000 });
+  await page.getByText('Office tour complete.', { exact: false }).last().waitFor();
   assert.deepEqual(errors, []);
-  console.log('iPhone viewport touch playtest passed: fund, buy, advertise, pack, ship, reload.');
+  console.log('Mobile touch playtest passed: select products, fund, buy, advertise, pack, ship, reload, camera controls, landscape, lease, and office traversal.');
 } finally {
   await browser.close();
 }

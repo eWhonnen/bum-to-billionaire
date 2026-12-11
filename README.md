@@ -15,3 +15,7 @@ The original prototype is at `/`. Open `/slice/` for the Three.js playtest.
 Room geometry, textures, character, and sound cues are generated in project code. The game uses system fonts and the MIT-licensed Three.js runtime.
 
 See [Roadmap](ROADMAP.md) and [Changelog](CHANGELOG.md).
+
+The public build is at [GitHub Pages /playtest/](https://ewhonnen.github.io/bum-to-billionaire/playtest/). The [0.2 playtest archive](https://ewhonnen.github.io/bum-to-billionaire/playtest/versions/0.2.0/) keeps its original save key. The current build imports that version’s career on first load and writes to a separate key.
+
+Tap furniture to walk over and interact. The objective button guides the first sale, and the joystick and keyboard remain available. Drag horizontally or use the camera buttons to rotate. Use + and − to adjust zoom. The Property app lists the office requirements and lease. Furniture, characters, environment textures, and audio are made in code for the game.

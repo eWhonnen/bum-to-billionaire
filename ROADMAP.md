@@ -6,10 +6,14 @@ The playable loop covers funding a shop, buying five-unit inventory lots, adjust
 
 The renderer and browser input live in `slice/room.js` and `slice/main.js`. The state transitions live in `slice/simulation.js` and accept an injected random source for tests. Saves have an explicit version. Use migration tests when adding a new save schema.
 
+## 0.3 · Immersion and office progression
+
+The current playtest adds task animation, an improved bedroom, tap navigation, and a full-screen HUD. It introduces supplier lead times, multiple products, daily shipping bonuses, and an office joined to the starter room. The first 3D release is archived under `/playtest/versions/0.2.0/`. The annualized financial model and staff systems are future work.
+
 ## Next · Progression and repeat play
 
 - Verify controls, battery use, and frame pacing on physical iPhones. Tune demand, pricing, living costs, and onboarding from playtests.
-- Make the first facility upgrade playable. Tie it to business cash, order volume, rent, and throughput.
+- Tune the first office upgrade and test whether additional workspace should affect packing throughput.
 - Add hiring with wages and individual skills. Give the first employee a packing or shipping role.
 - Add multiple products, supplier lead times, variable demand, competitors, and operating reports.
 - Improve character animation and room detail. Add distinct sounds for packing, shipping, and incoming orders.

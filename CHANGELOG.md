@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased · 0.2.0
+## 0.3.0
+
+- Expanded the room presentation with a full-screen HUD, procedural furnishings, fabric and plaster materials, and a jointed character with walk, idle, sit, type, eat, pack, ship, and sleep poses.
+- Added tap-to-walk routing around furniture, tap-to-use stations, camera zoom and rotation, and a guided first sale.
+- Added product-specific demand, three listings, local and wholesale suppliers, delayed stock deliveries, and daily shipment bonuses.
+- Added a playable studio office expansion with a second computer, larger storage capacity, and ongoing rent.
+- Added separate save storage for this release with first-load import of the original 3D career.
+
+## 0.2.0
 
 - Added a separate Three.js bedroom playtest with procedural furniture and textures, changing daylight, shadows, and an animated player.
 - Added touch and keyboard movement, camera rotation, and proximity interactions for the laptop, packing desk, shipping shelf, bed, and refrigerator.

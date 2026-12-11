@@ -9,28 +9,34 @@
 </head>
 <body>
 <main>
-  <header>
-    <div><p class="brand">BUM TO BILLIONAIRE</p><h1>The Bedroom</h1></div>
-    <button id="menu" type="button" aria-label="Game menu">☰</button>
-  </header>
-  <section id="hud" aria-label="Career status">
-    <div><small>Personal</small><strong id="personal"></strong></div>
-    <div><small>Business</small><strong id="business"></strong></div>
-    <div><small id="day"></small><strong id="time"></strong></div>
-  </section>
   <section id="world" aria-label="Bedroom">
     <canvas aria-label="Three-dimensional bedroom"></canvas>
-    <div id="labels" aria-hidden="true"></div>
-    <div id="camera"><button aria-label="Rotate camera left">↶</button><button aria-label="Rotate camera right">↷</button></div>
+    <div id="wayfinder" aria-hidden="true"></div>
+    <header class="hud-top">
+      <button id="menu" type="button" aria-label="Game menu">☰</button>
+      <section id="hud" aria-label="Career status">
+        <div><small>Personal</small><strong id="personal"></strong></div>
+        <div><small>Business</small><strong id="business"></strong></div>
+        <div><small id="day"></small><strong id="time"></strong></div>
+      </section>
+      <section id="needs" aria-label="Personal needs">
+        <label>Food <meter id="hunger" min="0" max="100"></meter></label>
+        <label>Energy <meter id="energy" min="0" max="100"></meter></label>
+        <label>Mood <meter id="happiness" min="0" max="100"></meter></label>
+      </section>
+    </header>
+    <div class="objective">
+      <button id="objective" type="button"></button>
+      <small id="daily"></small>
+    </div>
+    <div id="camera" aria-label="Camera controls">
+      <button data-camera="left" aria-label="Rotate camera left">↶</button><button data-camera="right" aria-label="Rotate camera right">↷</button>
+      <button data-camera="in" aria-label="Zoom in">+</button><button data-camera="out" aria-label="Zoom out">−</button>
+    </div>
     <div id="joystick" aria-hidden="true"><span></span></div>
     <button id="interact" disabled>Interact</button>
+    <p id="message" role="status"></p>
   </section>
-  <section id="needs" aria-label="Personal needs">
-    <label>Hunger <meter id="hunger" min="0" max="100"></meter></label>
-    <label>Energy <meter id="energy" min="0" max="100"></meter></label>
-    <label>Happiness <meter id="happiness" min="0" max="100"></meter></label>
-  </section>
-  <p id="message" role="status"></p>
 </main>
 <dialog id="panel"></dialog>
 <script type="module" src="./main.js"></script>
