@@ -34,8 +34,12 @@ export function dailyObjective(state) {
 export function objective(state) {
   if (state.office && !state.officeVisited) return { text: 'Tour your new office', station: 'officeLaptop' };
   if (state.dispatchOrder) return { text: 'Meet the carrier at the loading bay', station: 'dock' };
-  if (state.orders.some(order => order.packed)) return { text: 'Collect parcel from the shipping shelf', station: 'storage' };
-  if (state.orders.length) return { text: state.shipped ? 'Pack the next order' : 'Pack your first order', station: 'pack' };
+  const available = state.orders.filter(order => !state.workers.some(worker => worker.active?.order === order.id));
+  if (available.some(order => order.packed)) return { text: 'Collect parcel from the shipping shelf', station: 'storage' };
+  if (available.length) return { text: state.shipped ? 'Pack the next order' : 'Pack your first order', station: 'pack' };
+  if (state.orders.length && state.workers.some(worker => worker.active?.order)) {
+    return { text: `Team working · ${state.orders.length} open order${state.orders.length === 1 ? '' : 's'}` };
+  }
   if (state.shipped === 0) {
     if (totalStock(state) || state.deliveries.length) return { text: 'Check Orders or advance time', station: 'laptop' };
     if (!state.funded && state.business < 6000) return { text: 'Open laptop → Bank → Invest $100', station: 'laptop' };

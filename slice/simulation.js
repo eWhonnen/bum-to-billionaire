@@ -1,3 +1,4 @@
+import { assignWork, elapseWork, reserved, settleShifts, teamAction, validWorker, workforceStep } from './team.js';
 import { agencyAction, listings, newAgency } from './agency.js';
 import { availableCareer } from './careers.js';
 import { addTransaction as entry, economy } from './economy.js';
@@ -6,8 +7,8 @@ import {
   stockOf, suppliers, totalStock, unitCost,
 } from './catalog.js';
 
-export const SAVE_KEY = 'btb-first-mile-dispatch-v3';
-const LEGACY_SAVE_KEYS = ['btb-first-mile-v3', 'btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
+export const SAVE_KEY = 'btb-build-your-team-v3';
+const LEGACY_SAVE_KEYS = ['btb-first-mile-dispatch-v3', 'btb-first-mile-v3', 'btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
 export const money = cents => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD',
 }).format(cents / 100);
@@ -16,7 +17,7 @@ export function newGame(career = 'commerce') {
   return {
     version: 3, venue: career, ventures: career ? [career] : [], reputation: 50,
     accounts: { revenue: 0, expenses: 0, cashFlow: 0 }, debt: 0, agency: newAgency(), reviews: [],
-    personal: 50000, business: 0, minute: 480, day: 1,
+    workers: [], interviews: [], personal: 50000, business: 0, minute: 480, day: 1,
     stock: 0, price: 2900,
     ads: 0, dispatchOrder: 0, orders: [], shipped: 0, nextOrder: 1, failed: false,
     ledger: [], office: false, officeVisited: false, funded: false, shippedToday: 0,
@@ -44,6 +45,10 @@ export function loadGame(storage) {
       delete saved.energy;
       delete saved.happiness;
     }
+    if (saved?.version === 3) {
+      saved.workers ??= [];
+      saved.interviews ??= [];
+    }
     if (saved?.version === 3 && saved.dispatchOrder === undefined) saved.dispatchOrder = 0;
     if (saved?.version === 3 && Object.entries(defaults).every(([key, value]) =>
       Array.isArray(value) ? Array.isArray(saved[key]) :
@@ -62,7 +67,8 @@ export function loadGame(storage) {
       const validAgency = saved.agency && ['listings', 'market', 'showing', 'offer'].includes(saved.agency.stage) &&
         (saved.agency.stage === 'listings' || Object.hasOwn(listings, saved.agency.listing));
       if (validOrders && !saved.orders.some(order => order.id === saved.dispatchOrder && order.packed)) saved.dispatchOrder = 0;
-      if (validProducts && validOrders && validDeliveries && validCareer && validAgency && saved.accounts &&
+      if (validProducts && validOrders && validDeliveries && validCareer && validAgency && saved.workers.length <= (saved.office ? 3 : 1) && saved.workers.every(validWorker) &&
+          new Set(saved.workers.map(worker => worker.id)).size === saved.workers.length && saved.accounts &&
           Number.isInteger(saved.minute) && saved.minute >= 0 && saved.minute < 1440) return saved;
     }
   } catch {
@@ -80,8 +86,10 @@ function failIfInsolvent(state) {
 function advance(state, minutes, random) {
   let remaining = minutes;
   while (remaining > 0 && !state.failed) {
+    assignWork(state);
+    const minuteBefore = state.minute;
     const nextDelivery = state.deliveries.reduce((next, item) => Math.min(next, item.remaining), Infinity);
-    const step = Math.min(remaining, 60 - (state.minute % 60), nextDelivery);
+    const step = workforceStep(state, Math.min(remaining, 60 - (state.minute % 60), nextDelivery));
     remaining -= step;
     state.minute += step;
     if (state.minute === 1440) {
@@ -107,6 +115,11 @@ function advance(state, minutes, random) {
       }
     }
     state.deliveries = state.deliveries.filter(item => item.remaining > 0);
+    if (!state.failed) {
+      elapseWork(state, step, minuteBefore, finishOrder, addStock);
+      settleShifts(state, random);
+      failIfInsolvent(state);
+    }
 
     if (!state.failed && state.minute % 60 === 0 && state.minute >= 480 && state.minute <= 1320) {
       const market = economy(state.day);
@@ -131,6 +144,29 @@ function addStock(state, id, quantity) {
   else state.stockByProduct[id] += quantity;
 }
 
+function finishOrder(state, id, worker) {
+  const index = state.orders.findIndex(order => order.id === id && order.packed);
+  if (index === -1) return false;
+  const order = state.orders[index];
+  const postage = products[productId(order)].postage;
+  if (state.business < postage) return false;
+  entry(state, 'business', -postage, 'Shipping label', 'operations', 'commerce');
+  state.orders.splice(index, 1);
+  if (state.dispatchOrder === id) state.dispatchOrder = 0;
+  entry(state, 'business', order.price, worker ? `Sale #${id} · ${worker}` : `Sale #${id}`, 'revenue', 'commerce');
+  entry(state, 'business', -Math.round(order.price * 0.08), 'Marketplace fee', 'operations', 'commerce');
+  state.shipped++;
+  state.shippedToday++;
+  const daily = dailyObjective(state);
+  if (daily.shipped === daily.goal) entry(state, 'business', daily.reward, 'Daily marketplace bonus', 'revenue', 'commerce');
+  const delayed = Number.isFinite(order.orderedAt) && state.day * 1440 + state.minute - order.orderedAt > 1440;
+  state.reputation = Math.max(0, Math.min(100, state.reputation + (delayed ? -2 : 1)));
+  state.reviews.unshift({ order: id, stars: delayed ? 2 : 5 });
+  state.reviews.length = Math.min(8, state.reviews.length);
+  state.lastMessage = worker ? `${worker} shipped order #${id}. Payment deposited.` : `Order #${id} shipped. Payment deposited.`;
+  return true;
+}
+
 export function perform(current, action, value, random = Math.random) {
   if (current.failed) return current;
   if (action === 'start') return !current.venue && availableCareer(value) ? newGame(value) : current;
@@ -150,6 +186,12 @@ export function perform(current, action, value, random = Math.random) {
     advance(state, minutes, random);
     if (!state.failed && !announceOrders) state.lastMessage = feedback;
   };
+  if (action.startsWith('team-')) {
+    teamAction(state, action, value);
+    assignWork(state);
+    failIfInsolvent(state);
+    return state;
+  }
   if (state.venue === 'agency' && ['buy', 'price', 'advertise', 'lease', 'visit-office', 'pack', 'stage', 'handoff', 'ship'].includes(action)) return current;
   if (action.startsWith('agency-')) {
     if (state.venue !== 'agency') return current;
@@ -250,7 +292,10 @@ export function perform(current, action, value, random = Math.random) {
       time(1, true);
       break;
     case 'pack': {
-      const order = state.orders.find(item => !item.packed);
+      if (state.workers.some(worker => worker.active?.kind === 'pack' && worker.active.bay === 0)) {
+        say('An employee is using this packing bench.'); break;
+      }
+      const order = state.orders.find(item => !item.packed && !reserved(state, item.id));
       if (!order) { say('No orders to pack yet.'); break; }
       order.packed = true;
       addStock(state, productId(order), -1);
@@ -260,7 +305,10 @@ export function perform(current, action, value, random = Math.random) {
     }
     case 'stage': {
       if (state.dispatchOrder) return current;
-      const order = state.orders.find(item => item.packed);
+      if (state.workers.some(worker => worker.active?.kind === 'ship')) {
+        say('An employee is using the loading bay.'); break;
+      }
+      const order = state.orders.find(item => item.packed && !reserved(state, item.id));
       if (!order) { say('Pack an order before calling the carrier.'); break; }
       if (state.business < products[productId(order)].postage) { say('Insufficient business funds for postage.'); break; }
       state.dispatchOrder = order.id;
@@ -270,27 +318,16 @@ export function perform(current, action, value, random = Math.random) {
     case 'handoff':
     case 'ship': {
       if (action === 'handoff' && (!state.dispatchOrder || state.dispatchOrder !== value)) return current;
-      const index = state.orders.findIndex(order => order.packed && (!state.dispatchOrder || order.id === state.dispatchOrder));
-      if (index === -1) { say('Pack an order before shipping.'); break; }
-      if (!spend('business', products[productId(state.orders[index])].postage, 'Shipping label')) break;
-      const [order] = state.orders.splice(index, 1);
-      state.dispatchOrder = 0;
-      entry(state, 'business', order.price, `Sale #${order.id}`, 'revenue');
-      entry(state, 'business', -Math.round(order.price * 0.08), 'Marketplace fee');
-      state.shipped++;
-      state.shippedToday++;
-      const daily = dailyObjective(state);
-      if (daily.shipped === daily.goal) entry(state, 'business', daily.reward, 'Daily marketplace bonus', 'revenue');
-      const delayed = Number.isFinite(order.orderedAt) && state.day * 1440 + state.minute - order.orderedAt > 1440;
-      state.reputation = Math.max(0, Math.min(100, state.reputation + (delayed ? -2 : 1)));
-      state.reviews.unshift({ order: order.id, stars: delayed ? 2 : 5 });
-      state.reviews.length = Math.min(8, state.reviews.length);
-      say(`Order #${order.id} shipped. Payment deposited.`);
+      const order = state.orders.find(item => item.packed && !reserved(state, item.id) &&
+        (!state.dispatchOrder || item.id === state.dispatchOrder));
+      if (!order) { say('Pack an unassigned order before shipping.'); break; }
+      if (!finishOrder(state, order.id)) { say('Insufficient business funds for postage.'); break; }
       time(20);
       break;
     }
     default:
       return current;
   }
+  assignWork(state);
   return state;
 }

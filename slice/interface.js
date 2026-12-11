@@ -1,4 +1,5 @@
 const paths = {
+  team: '<circle cx="9" cy="8" r="3"/><path d="M3 19v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 5a3 3 0 0 1 0 6m2 2a4 4 0 0 1 3 4v2"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 5h4m-3 13h2"/>',
   pause: '<path d="M9 5H7v14h2zm8 0h-2v14h2z"/>',

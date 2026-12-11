@@ -68,7 +68,7 @@ try {
   await page.getByRole('heading', { name: 'Career menu' }).waitFor();
   await page.setViewportSize({ width: 390, height: 664 });
   await page.evaluate(() => {
-    const key = 'btb-first-mile-dispatch-v3';
+    const key = 'btb-build-your-team-v3';
     const save = JSON.parse(localStorage.getItem(key));
     localStorage.setItem(key, JSON.stringify({ ...save, business: 26500, shipped: 5 }));
   });

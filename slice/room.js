@@ -1,3 +1,4 @@
+import { teamScene } from './team-scene.js';
 import { agencyBlocks, agencyStations, buildAgency } from './agency-room.js';
 import * as T from 'three';
 import { placeModel, rig } from './assets.js';
@@ -15,7 +16,7 @@ export const stations = [
 export const officeDesk = { id: 'officeLaptop', name: 'Office computer', x: 6.95, z: -0.85,
     prop: [6.95, 0.77, -1.61, 2.65, 1.5, 0.99] };
 
-export function createRoom(canvas, onFrame, onArrival) {
+export function createRoom(canvas, onFrame, onArrival, onWorker) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4));
   renderer.shadowMap.enabled = true;
@@ -117,7 +118,7 @@ export function createRoom(canvas, onFrame, onArrival) {
 
   let angle = 0.57, desiredAngle = angle, zoom = 1, desiredZoom = 1;
   const target = new T.Vector3(0, 0.35, -0.25);
-  const officeBlocks = [[4.6, 5.38, -2.2, -1.32], [5.55, 8.34, -2.15, -1.10]];
+  const officeBlocks = [[4.6, 5.38, -2.2, -1.32], [5.55, 8.34, -2.15, -1.10], [7.57, 8.42, -1.11, -0.66]];
   const allBlocks = [...storefrontBlocks, ...officeBlocks];
   function canWalk(x, z) {
     const inside = x > -3.86 && x < 3.86 && z > -2.88 && z < 2.87;
@@ -126,6 +127,7 @@ export function createRoom(canvas, onFrame, onArrival) {
     return (inside || extension || storefrontEntrance) && !(venue === 'agency' ? agencyBlocks : allBlocks).some(([left, right, back, front]) =>
       x > left - 0.14 && x < right + 0.14 && z > back - 0.14 && z < front + 0.14);
   }
+  const team = teamScene(storefront.root, canWalk);
   let baseSpan = 9;
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
@@ -282,7 +284,10 @@ export function createRoom(canvas, onFrame, onArrival) {
     camera.updateMatrixWorld();
     const available = activeStations();
     if (agency.root.visible) agency.animate(seconds, now);
-    else storefront.animate(seconds, daylight, speedMode);
+    else {
+      storefront.animate(seconds, daylight, speedMode);
+      team.animate(seconds);
+    }
     const near = available.find(item => Math.hypot(item.x - position.x, item.z - position.z) <= 0.64);
     marker.visible = Boolean(near) && !action;
     if (near) marker.position.set(near.x, 0.051, near.z);
@@ -308,6 +313,7 @@ export function createRoom(canvas, onFrame, onArrival) {
     agency.update(state);
     officeRoom.visible = officeVisible;
     storefront.update(state);
+    team.update(state);
     if (!officeVisible && character.position.x > 3.86) character.position.set(-0.45, 0.027, 1.0);
     daylight = Math.max(0, Math.sin((state.minute - 290) / 930 * Math.PI));
     ambient.intensity = 0.83 + daylight * 0.98;
@@ -332,6 +338,8 @@ export function createRoom(canvas, onFrame, onArrival) {
         1 - (clientY - rect.top) / rect.height * 2), camera);
       const proxies = [...hits.keys()].filter(hit => activeStations().includes(hits.get(hit)));
       const first = ray.intersectObjects(proxies, false)[0];
+      const employee = venue === 'commerce' ? team.pick(ray.ray, first?.distance ?? Infinity) : undefined;
+      if (employee) { onWorker(employee); return; }
       if (first) {
         const station = hits.get(first.object);
         walkTo(station.x, station.z, station);

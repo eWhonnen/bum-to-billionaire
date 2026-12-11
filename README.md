@@ -38,3 +38,14 @@ Run `node scripts/capture.mjs` against a running preview for an iPhone-sized scr
 
 
 For dispatch in 0.6.1, tap an order objective to pack it at the workbench. Collect the parcel from the shelf to call the carrier. Walk to the loading bay, wait for the green signal, and hand over the parcel to receive payment. Save reload preserves a booked pickup and restarts the carrier approach.
+
+
+## Build Your Team
+
+Open **Team** from the lower-left HUD. Interview a candidate, hire them, and add a task in **Roster**. To automate the full retail loop with one person, add repeating **Pack orders** and **Dispatch parcels** and put dispatch first. The worker takes the first available job. Shift wages accrue even when the queue is empty and are deducted at shift end. The annex adds two employee slots and a second packing bench.
+
+Use the Team panel to change a shift after pay has settled, book a training session, promote an experienced worker, or dismiss a hire and settle wages. Supervisors and managers can run fulfillment. A manager can also assign default queues to idle colleagues.
+
+Run `node scripts/team-playtest.mjs` with a running preview to verify the team flow on a simulated iPhone. Use `CAPTURE_DIR` to save hiring, packing and payroll screenshots. [See the captured workflow](docs/playtests/0.7/README.md).
+
+The [0.6.1 First Mile build](https://ewhonnen.github.io/bum-to-billionaire/playtest/versions/0.6.1/) remains playable with its original save key.

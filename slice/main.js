@@ -1,3 +1,5 @@
+import { teamPanel } from './team-panel.js';
+import { reserved, scheduled } from './team.js';
 import { ambientAudio, audioContext, icon } from './interface.js';
 import { agencyObjective, commission, listings } from './agency.js';
 import { agencyStations } from './agency-room.js';
@@ -24,7 +26,7 @@ const locationTitle = $('location');
 const phoneDot = $('phone-dot');
 const notifications = [];
 document.querySelectorAll('[data-icon]').forEach(button => button.insertAdjacentHTML('afterbegin', icon(button.dataset.icon)));
-let timeSpeed = 1;
+let timeSpeed = 1, teamTab = 'Recruitment', selectedWorker;
 let state = loadGame({ getItem: key => window.localStorage.getItem(key) });
 let room, nearby, active, tab = 'shop', elapsed = 0, audio, selected = 'organizer', marker;
 let muted = false;
@@ -89,11 +91,14 @@ function refresh() {
   const ready = state.orders.filter(order => order.packed).length;
   phoneDot.hidden = !state.orders.length && !notifications.length;
   phoneDot.textContent = ready || state.orders.length || '•';
+  const teamControl = $('team');
+  teamControl.hidden = !state.ventures.includes('commerce');
+  $('team-count').textContent = state.workers.filter(worker => scheduled(worker, state.minute)).length || '';
   room?.update(state);
 }
 
 const titles = {
-  title: 'Bum to Billionaire', phone: 'Phone', credits: 'Asset credits', laptop: 'Shop Studio', pack: 'Packing desk', storage: 'Shipping shelf', menu: 'Career menu',
+  team: 'First Mile Team', title: 'Bum to Billionaire', phone: 'Phone', credits: 'Asset credits', laptop: 'Shop Studio', pack: 'Packing desk', storage: 'Shipping shelf', menu: 'Career menu',
   careers: 'Choose your starting career', agencyDesk: 'Listings and clients', showing: 'Showing terrace',
   closing: 'Closing table', finances: 'Business finance',
 };
@@ -235,14 +240,15 @@ function laptop() {
 function renderPanel() {
   const contents = {
     title: titleScreen,
+    team: () => teamPanel(state, teamTab, selectedWorker, money),
     phone,
     credits: () => `<p>Character, truck, package and pallet by Quaternius. Taxi by Kay Lousberg. Textured models and surfaces from Poly Haven.</p>
       <p><a href="https://poly.pizza/m/wn85Xr9lM3">Planter &amp; Bushes</a> by J-Toastie and <a href="https://poly.pizza/m/PbjJ35eNTs">Small Pot Plant</a> by Nick Slough are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
       <p><a href="https://poly.pizza/m/snDq7v3GRO">Pallet Truck</a> by KolosStudios and <a href="https://poly.pizza/m/eFQ60hneKwL">Traffic Cone</a> by Adam Marc Williams are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
       <p><a href="https://ewhonnen.github.io/bum-to-billionaire/playtest/media/asset-licenses.md">Full asset license record</a></p>`,
     laptop,
-    pack: () => `<p>${state.orders.length - packedCount()} orders awaiting packing.</p>${button('pack', 'Pack one order')}`,
-    storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('stage', state.orders.some(order => order.packed) ? 'Collect one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Collect one parcel')}`,
+    pack: () => `<p>${state.orders.filter(order => !order.packed && !reserved(state, order.id)).length} unassigned orders awaiting packing.</p>${button('pack', 'Pack one order')}`,
+    storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('stage', state.orders.some(order => order.packed && !reserved(state, order.id)) ? 'Collect one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Collect one parcel')}`,
     careers: careerCards,
     agencyDesk: agencyDeskPanel,
     showing: () => state.agency.stage === 'showing'
@@ -269,6 +275,7 @@ function renderPanel() {
   panel.querySelector('[data-action="close"]')?.setAttribute('aria-label', 'Close');
   panel.toggleAttribute('data-title', active === 'title');
   panel.toggleAttribute('data-phone', active === 'phone');
+  panel.toggleAttribute('data-team', active === 'team');
   panel.setAttribute('aria-label', active === 'title' ? 'Bum to Billionaire title screen' : titles[active]);
   panel.querySelectorAll('[data-notice]').forEach(element => { element.textContent = notifications[Number(element.dataset.notice)].text; });
   panel.toggleAttribute('data-laptop', active === 'laptop');
@@ -305,6 +312,12 @@ function open(id, station) {
 function change(action, value) {
   const previous = state;
   state = perform(state, action, value);
+  const laborPaid = state.workers.reduce((sum, worker) => sum + worker.paid, 0)
+    - previous.workers.reduce((sum, worker) => sum + worker.paid, 0);
+  if (laborPaid > 0) notification('FIRST MILE PAYROLL', `${money(laborPaid)} paid in wages`);
+  if (state.shipped > previous.shipped && !['ship', 'handoff'].includes(action)) {
+    notification('FIRST MILE TEAM', `${state.shipped - previous.shipped} team shipment(s) completed`);
+  }
   if (state.dispatchOrder && !previous.dispatchOrder) {
     notification('CARRIER', `Pickup booked · order #${state.dispatchOrder}`);
   }
@@ -340,7 +353,7 @@ function change(action, value) {
     requestAnimationFrame(() => message.classList.add('feedback'));
   }
   if (action !== 'tick') {
-    const failed = state.failed || /Insufficient|No orders|before shipping|shelf is full|Ship five|declined|rejected|walked away|No qualified/.test(state.lastMessage);
+    const failed = state.failed || /Insufficient|employee is using|No orders|before shipping|shelf is full|Ship five|declined|rejected|walked away|No qualified/.test(state.lastMessage);
     play(failed ? 'fail' : animation);
   }
   if (state.failed && (!panel.open || active !== 'menu')) open('menu');
@@ -349,11 +362,11 @@ function change(action, value) {
 
 function useStation(station = nearby) {
   if (station && !state.failed && !panel.open) {
-    if (station.id === 'pack' && state.orders.some(order => !order.packed)) {
+    if (station.id === 'pack' && state.orders.some(order => !order.packed && !reserved(state, order.id))) {
       change('pack');
       return;
     }
-    if (station.id === 'storage' && state.orders.some(order => order.packed)) {
+    if (station.id === 'storage' && state.orders.some(order => order.packed && !reserved(state, order.id))) {
       change('stage');
       if (state.dispatchOrder) message.textContent = state.lastMessage = 'Carry the parcel to the loading bay.';
       return;
@@ -375,6 +388,12 @@ function useStation(station = nearby) {
 
 $('menu').addEventListener('click', () => open('menu'));
 $('phone').addEventListener('click', () => open('phone'));
+function openTeam(id) {
+  selectedWorker = id ?? selectedWorker;
+  teamTab = state.workers.length ? 'Roster' : 'Recruitment';
+  open('team');
+}
+$('team').addEventListener('click', () => openTeam());
 $('clock').addEventListener('click', event => {
   const button = event.target.closest('[data-speed]');
   if (!button) return;
@@ -428,6 +447,11 @@ panel.addEventListener('change', event => {
 panel.addEventListener('click', event => {
   const control = event.target.closest('button');
   if (!control) return;
+  if (control.dataset.teamTab) {
+    teamTab = control.dataset.teamTab;
+    renderPanel();
+    return;
+  }
   if (control.dataset.tab) {
     tab = control.dataset.tab;
     renderPanel();
@@ -435,6 +459,19 @@ panel.addEventListener('click', event => {
     return;
   }
   const action = control.dataset.action;
+  if (action?.startsWith('team-')) {
+    const id = Number(control.dataset.id);
+    if (action === 'team-select') {
+      selectedWorker = id;
+      renderPanel();
+      return;
+    }
+    if (action === 'team-fire' && !window.confirm('Dismiss this employee and settle earned wages?')) return;
+    const before = state.workers.length;
+    change(action, { id, kind: control.dataset.kind, shift: control.dataset.kind });
+    if (action === 'team-hire' && state.workers.length > before) openTeam(id);
+    return;
+  }
   if (action === 'enter') {
     ambientAudio(!muted);
     if (!state.venue) open('careers');
@@ -482,7 +519,10 @@ panel.addEventListener('click', event => {
 });
 panel.addEventListener('submit', event => {
   event.preventDefault();
-  change('price', { product: selected, price: Math.round(Number(new FormData(event.target).get('price')) * 100) });
+  const values = new FormData(event.target);
+  if (event.target.id === 'assignment-form') {
+    change('team-assign', { id: Number(event.target.dataset.id), kind: values.get('kind'), repeat: values.has('repeat') });
+  } else change('price', { product: selected, price: Math.round(Number(values.get('price')) * 100) });
 });
 const movement = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 window.addEventListener('keydown', event => {
@@ -541,8 +581,8 @@ try {
     }
     const label = near?.id === 'dock'
       ? !state.dispatchOrder ? 'Loading bay' : room.carrierReady() ? 'Hand parcel to carrier' : 'Carrier approaching'
-      : near?.id === 'pack' && state.orders.some(order => !order.packed) ? 'Pack order'
-      : near?.id === 'storage' && state.orders.some(order => order.packed) ? 'Collect parcel'
+      : near?.id === 'pack' && state.orders.some(order => !order.packed && !reserved(state, order.id)) ? 'Pack order'
+      : near?.id === 'storage' && state.orders.some(order => order.packed && !reserved(state, order.id)) ? 'Collect parcel'
       : near ? `Use ${near.name}` : 'Approach an object';
     const disabled = !near || state.failed || (near.id === 'dock' && state.dispatchOrder && !room.carrierReady());
     nearby = near;
@@ -554,8 +594,8 @@ try {
     room.setPresentation(active === 'title', timeSpeed);
     if (!busy && !panel.open && !state.failed && !document.hidden) {
       elapsed += seconds * timeSpeed;
-      if (elapsed >= 2.5) {
-        elapsed -= 2.5;
+      if (elapsed >= 1.3) {
+        elapsed -= 1.3;
         change('tick');
       }
     }
@@ -563,7 +603,7 @@ try {
     if (station.id !== 'dock') useStation(station);
     else if (state.dispatchOrder) message.textContent = room.carrierReady()
       ? 'Carrier ready for handoff.' : 'The carrier is pulling in.';
-  });
+  }, openTeam);
   refresh();
   open('title');
 } catch (error) {

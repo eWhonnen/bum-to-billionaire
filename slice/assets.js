@@ -33,7 +33,7 @@ export function placeModel(parent, name, { x = 0, y = 0, z = 0, width, height, d
   return root;
 }
 
-export function rig(parent, asset, modes, height = 1.73) {
+export function rig(parent, asset, modes, height = 1.73, tint) {
   const root = new T.Group();
   parent.add(root);
   let mixer, current, actions, hand;
@@ -52,11 +52,20 @@ export function rig(parent, asset, modes, height = 1.73) {
       node.castShadow = true;
       node.receiveShadow = true;
       node.frustumCulled = false;
+      if (tint && !/head|feet/i.test(node.name)) {
+        const recolor = source => {
+          const material = source.clone();
+          if (material.color && asset === 'associate.glb' && material.name === 'Skin') material.color.set('#805844');
+          else if (material.color && !/skin|face|hair|eyes/i.test(material.name)) material.color.lerp(new T.Color(tint), 0.31);
+          return material;
+        };
+        node.material = Array.isArray(node.material) ? node.material.map(recolor) : recolor(node.material);
+      }
       renderable = true;
     });
     root.add(mesh);
     mesh.traverse(node => {
-      if (node.isBone && /^(hand[._]?r|r[._]?hand|wrist[._]?r)$/i.test(node.name)) hand = node;
+      if (node.isBone && /^(hand[._]?r|r[._]?hand|wrist[._]?r|fist[._]?r)$/i.test(node.name)) hand = node;
     });
     mixer = new T.AnimationMixer(mesh);
     actions = Object.fromEntries(Object.entries(modes).map(([mode, suffix]) => {

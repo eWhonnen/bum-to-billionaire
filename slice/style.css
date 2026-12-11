@@ -203,3 +203,45 @@ dialog[data-phone] .panel-head { padding-bottom: 9px; border-bottom: 1px solid v
 @media (max-width: 500px) {
   .handoff-ready #message { bottom: calc(var(--bottom) + 136px); }
 }
+
+#team { position: absolute; left: var(--left); bottom: var(--bottom); color: var(--mint); background: #203a48; width: 46px; padding: 5px; }
+#team-count:not(:empty) { position: absolute; right: -4px; top: -5px; border-radius: 20px; min-width: 17px; font-size: 10px; line-height: 17px; color: #173831; background: #a8dbb9; }
+dialog[data-team] { width: min(620px, calc(100% - 18px)); background: #132731; }
+[data-team] .panel-head { border-bottom: 1px solid var(--line); padding-bottom: 9px; }
+.team-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 11px; }
+.team-summary div { display: grid; gap: 3px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #1a343f; }
+.team-summary small { font-size: 9px; font-weight: 750; letter-spacing: .045em; }
+.team-summary strong { color: var(--gold); }
+.team-roster-tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.team-roster-tabs button[aria-pressed="true"], .team-roster-tabs button[aria-selected="true"] { background: var(--mint); color: #183333; }
+.recruit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.candidate { display: flex; align-items: flex-start; gap: 9px; padding: 9px; border-radius: 9px; border: 1px solid var(--line); background: #1c3540; }
+.candidate-badge { padding: 6px; border-radius: 8px; color: #1b2728; background: var(--candidate); font-weight: 900; }
+.candidate small, .staff-profile small { color: var(--mint); }
+.candidate h3, .staff-profile h3 { margin: 2px 0; }
+.candidate p, .staff-profile p { margin: 4px 0 8px; font-size: 13px; }
+.candidate button, .staff-queue button, .staff-line button { font-size: 12px; padding: 6px 9px; }
+.staff-profile { display: flex; justify-content: space-between; gap: 8px; border-left: 2px solid var(--mint); padding: 8px 10px; background: #1b3640; border-radius: 6px; }
+.staff-profile dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0; }
+.staff-profile dt { font-size: 10px; color: var(--muted); }
+.staff-profile dd { margin: 0; font-weight: 750; font-size: 13px; }
+.staff-profile progress { width: 100%; accent-color: var(--mint); }
+.staff-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; font-size: 13px; }
+.staff-line h3 { margin: 0; }
+.staff-line div { display: flex; gap: 5px; }
+#assignment-form { padding: 8px; border-radius: 9px; background: #213846; }
+#assignment-form label { flex: 1; min-width: 102px; }
+#assignment-form .staff-repeat { flex: 0; min-width: max-content; display: flex; align-items: center; gap: 3px; }
+#assignment-form input { width: 16px; min-height: 44px; accent-color: var(--mint); }
+.staff-queue { padding: 0; list-style: none; display: grid; gap: 4px; }
+.staff-queue li { display: flex; gap: 8px; justify-content: space-between; align-items: center; background: #1d3844; padding: 5px 7px; border-radius: 7px; font-size: 13px; }
+.staff-queue small { display: block; }
+.staff-queue li > div:last-child { display: flex; gap: 3px; }
+@media (max-width: 490px) { .recruit-grid { grid-template-columns: 1fr; } }
+[data-team] .panel-head {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  background: #132731;
+  padding-top: 5px;
+}

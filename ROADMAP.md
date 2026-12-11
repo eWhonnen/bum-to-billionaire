@@ -26,16 +26,22 @@ Courier arrival and pickups reflect actual stock deliveries and shipments. Pedes
 
 E-commerce dispatch now has a physical handoff. The saved order identifier reserves the parcel until the player reaches the loading bay and hands it to the carrier. Signed-in services are unnecessary. Scene motion for the booked pickup follows real time, independently of the simulation clock.
 
+## 0.7 · Build Your Team
+
+First Mile supports three employees after expansion, with two packing stations, one loading bay, and a shared service computer. `slice/team.js` handles assignments, scheduling and pay. `slice/team-scene.js` directs animated employees to their physical workstations. Work uses the shared simulation clock, including when the owner visits the agency. Progress stops when the game is closed or the clock is paused. Manual and automated dispatch use the same settlement and reservation rules.
+
+Managers can set a fulfillment queue and brief unassigned colleagues. Marketing, price decisions and company-wide management remain with the player. Agency employee workflows are future work.
+
 ## Next · Feel and device performance
 
 - Retarget task-specific clips for scanning, sealing, shelving and hand-offs. Add varied NPC appearances and richer street paths.
 - Profile iPhone frame pacing, GPU memory and thermal performance at long-session durations. Add adjustable visual quality if device measurements warrant it.
-- Add more ambient sound layers, meaningful delivery timing, and independent business staff.
+- Add more ambient sound layers, deeper delivery timing, and distinct employee task clips.
 
 ## Later · Industry depth and workforce
 
 - Build original playable loops for contracting, retail, coffee shops, and property investment. Keep their selection entries labeled while in development.
-- Add employees and managers with schedules, wages, turnover and delegated operations. Add deeper company and equipment accounting.
+- Expand staffing into agency and additional industries. Add deeper company and equipment accounting and portfolio-wide management.
 - Expand from one region to multiple markets. Make rivals autonomous, add richer market shocks, and flesh out acquisition and property financing models.
 - Improve physical activity in business locations, including deliveries, staff, customer queues, and industry-specific facilities.
 - Continue testing iPhone touch controls, battery use, and frame pacing on device.

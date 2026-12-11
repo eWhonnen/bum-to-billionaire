@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 · Build Your Team
+
+- Added rotating candidate interviews, recruitment, dismissal, training and promotion. Candidates vary in skill, experience, disposition, appearance and wage expectations.
+- Added day and late shifts, competitive hiring costs, shift-end payroll, morale, and possible resignations. The studio holds one hire and the annex adds two slots and a second packing bench.
+- Added prioritized one-off and repeating assignments for packing, dispatch, customer support and supervisor restocking. Managers can brief idle colleagues.
+- Connected employee work to the existing stock, order, reputation, fee and revenue records even while you visit the agency. Staff use the same order reservations as the player.
+- Replaced the decorative annex worker with actual hired staff who walk to their assignments. Tap a worker to see their roster status.
+- Migrated prior career saves and archived 0.6.1.
+
 ## 0.6.1 · First Mile dispatch
 
 - Added a modeled and marked loading bay, pallet truck, cones, status beacon, and curbside camera framing.

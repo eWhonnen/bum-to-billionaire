@@ -251,10 +251,8 @@ export function buildStorefront({ box, round, texture }) {
   box(annex, 6.93, 1.14, -1.91, 0.77, 0.47, 0.08, metal);
   box(annex, 6.93, 1.14, -1.859, 0.67, 0.37, 0.016, screen);
   prop(annex, 'parcel.glb', { x: 7.63, y: 0.85, z: -1.58, height: 0.24 });
-  const assistant = rig(annex, 'founder.glb', founderClips, 1.66);
-  assistant.root.position.set(7.52, 0.016, -0.78);
-  assistant.root.rotation.y = Math.PI;
-  pending.push(assistant.root.ready);
+  prop(annex, 'wooden_table_02/model.gltf', { x: 8.02, z: -0.93, width: 0.87, height: 0.81, depth: 0.54 });
+  prop(annex, 'parcel.glb', { x: 8.14, z: -0.97, y: 0.82, height: 0.20 });
 
   const visitor = rig(root, 'visitor.glb', visitorClips, 1.67);
   const walker = rig(root, 'founder.glb', founderClips, 1.71);
@@ -276,6 +274,9 @@ export function buildStorefront({ box, round, texture }) {
     const activeDispatch = state.venue === 'commerce' && state.dispatchOrder;
     if (activeDispatch && event !== 'pickup') service('pickup');
     else if (!activeDispatch && event === 'pickup') service('departure');
+    if (!activeDispatch && state.venue === 'commerce' && state.workers.some(worker => worker.active?.kind === 'ship')) {
+      if (!event) service('delivery');
+    }
     if (previous?.venue === 'commerce' && state.venue === 'commerce' && stock.length > previous.units) {
       if (event === 'pickup') deliveryQueued = true;
       else service('delivery');
@@ -349,7 +350,6 @@ export function buildStorefront({ box, round, texture }) {
     signal.emissiveIntensity = event === 'pickup' ? (carrierReady() ? 1.6 : 0.8 + Math.sin(serviceAge * 9) * 0.55) : 0.25;
     signal.color.set(carrierReady() ? '#91dcb2' : '#f1a84c');
     signal.emissive.copy(signal.color);
-    assistant.update(time, packed ? 'work' : 'idle');
     taskLight.intensity = 9 + (1 - daylight) * 19;
     exteriorLamp.intensity = 4 + (1 - daylight) * 18;
     edge.intensity = 3 + (1 - daylight) * 11;
