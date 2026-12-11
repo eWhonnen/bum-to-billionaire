@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121821">
+<title>Bum to Billionaire | The Bedroom</title>
+  <script type="module" crossorigin src="./assets/index-DMZE8U8G.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B8u9QxoY.css">
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="brand">BUM TO BILLIONAIRE</p><h1>The Bedroom</h1></div>
+    <button id="menu" type="button" aria-label="Game menu">☰</button>
+  </header>
+  <section id="hud" aria-label="Career status">
+    <div><small>Personal</small><strong id="personal"></strong></div>
+    <div><small>Business</small><strong id="business"></strong></div>
+    <div><small id="day"></small><strong id="time"></strong></div>
+  </section>
+  <section id="world" aria-label="Bedroom">
+    <canvas aria-label="Three-dimensional bedroom"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="camera"><button aria-label="Rotate camera left">↶</button><button aria-label="Rotate camera right">↷</button></div>
+    <div id="joystick" aria-hidden="true"><span></span></div>
+    <button id="interact" disabled>Interact</button>
+  </section>
+  <section id="needs" aria-label="Personal needs">
+    <label>Hunger <meter id="hunger" min="0" max="100"></meter></label>
+    <label>Energy <meter id="energy" min="0" max="100"></meter></label>
+    <label>Happiness <meter id="happiness" min="0" max="100"></meter></label>
+  </section>
+  <p id="message" role="status"></p>
+</main>
+<dialog id="panel"></dialog>
+</body>
+</html>
