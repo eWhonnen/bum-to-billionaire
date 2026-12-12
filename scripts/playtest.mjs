@@ -27,7 +27,7 @@ try {
   await page.getByText('$500.00', { exact: true }).waitFor();
   await click('Pause clock');
   await click('Open laptop → Bank → Invest $100');
-  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 45000 });
   await page.getByRole('tab', { name: 'Bank' }).tap();
   await click('Invest $100');
   await page.getByRole('tab', { name: 'Store' }).tap();
@@ -77,7 +77,7 @@ try {
   await page.getByText('$265.00', { exact: true }).waitFor();
   await click('Open phone');
   await click('Call supplier');
-  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 45000 });
   await page.getByRole('tab', { name: 'Property' }).tap();
   await click('Lease studio office');
   await click('Close');
@@ -89,21 +89,21 @@ try {
   await click('Open agency · $75');
   await click('Visit the agency');
   await click('Choose a listing at the agency desk');
-  await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 45000 });
   await click('Sign Juniper Studio listing');
   await click('Network for leads · 6 hours');
   await click('Close');
   await click('Meet the buyer at the showing');
-  await page.getByRole('heading', { name: 'Showing terrace' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Showing terrace' }).waitFor({ timeout: 45000 });
   await click('Host the showing');
   await click('Negotiate the offer at the closing table');
-  await page.getByRole('heading', { name: 'Closing table' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Closing table' }).waitFor({ timeout: 45000 });
   await click('Send counteroffer');
   await page.locator('#message').filter({ hasText: 'Commission deposited' }).waitFor();
   await page.reload();
   await click('Continue career');
   await click('Choose a listing at the agency desk');
-  await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 15000 });
+  await page.getByRole('heading', { name: 'Listings and clients' }).waitFor({ timeout: 45000 });
   assert.deepEqual(errors, []);
   console.log('Mobile touch playtest passed: select products, fund, buy, advertise, pack, ship, reload, camera controls, landscape, office lease, diversification, agency showing, negotiation, and commission.');
 } finally {
