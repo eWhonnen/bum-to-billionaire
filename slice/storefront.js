@@ -1,3 +1,4 @@
+import { studioMotion } from './studio-motion.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { media, placeModel, rig } from './assets.js';
@@ -9,8 +10,7 @@ export const storefrontBlocks = [
   [-3.88, -2.63, 0.52, 1.57], [2.91, 3.78, 0.76, 1.66],
 ];
 
-export const founderClips = { idle: 'Idle', walk: 'Walk', work: 'Interact', cheer: 'Wave' };
-const visitorClips = { idle: 'Female_Idle', walk: 'Female_Walk', work: 'Female_Clapping' };
+export const founderClips = { idle: 'Idle', walk: 'Walk', run: 'Run', work: 'Interact', cheer: 'Wave' };
 
 function batchFixtures(group) {
   const batches = new Map();
@@ -46,26 +46,38 @@ export function buildStorefront({ box, round, texture }) {
     return result;
   };
   const loader = new T.TextureLoader();
-  function tiled(file, x, y) {
+  function tiled(file, x, y, color = true) {
     const map = loader.load(media(file));
-    map.colorSpace = T.SRGBColorSpace;
+    if (color) map.colorSpace = T.SRGBColorSpace;
     map.wrapS = map.wrapT = T.RepeatWrapping;
     map.repeat.set(x, y);
     map.anisotropy = 4;
     return map;
   }
 
-  const oak = new T.MeshStandardMaterial({ map: tiled('wood_floor.webp', 3.2, 2.4),
-    color: '#d8c6ae', roughness: 0.77 });
+  const concrete = new T.MeshStandardMaterial({
+    map: tiled('living/concrete.webp', 2.6, 2.2), normalMap: tiled('living/concrete-normal.webp', 2.6, 2.2, false),
+    normalScale: new T.Vector2(0.20, 0.20), color: '#a9b7ba', roughness: 0.66,
+  });
+  const steel = new T.MeshStandardMaterial({
+    map: tiled('living/steel.webp', 2, 2), normalMap: tiled('living/steel-normal.webp', 2, 2, false),
+    color: '#96b4b9', roughness: 0.49, metalness: 0.42,
+  });
   const brickMap = tiled('brick_wall_001.webp', 3, 1.9);
   const brick = new T.MeshStandardMaterial({ map: brickMap, bumpMap: brickMap, bumpScale: 0.034, color: '#d2b8a3' });
-  const plaster = '#283d41';
-  const metal = '#172c30';
+  const plaster = '#263e48';
+  const metal = '#152a36';
   const brass = '#baa571';
   const warm = new T.MeshStandardMaterial({ color: '#ffe6b7', emissive: '#ffbb6d', emissiveIntensity: 1.15 });
   const cyan = new T.MeshStandardMaterial({ color: '#9ae1d6', emissive: '#5aa8a7', emissiveIntensity: 0.53 });
 
-  box(root, 0, -0.18, 0, 8.40, 0.33, 6.34, oak);
+  box(root, 0, -0.18, 0, 8.40, 0.33, 6.34, concrete);
+  const guidePaint = new T.MeshStandardMaterial({ color: '#caa26d', roughness: 0.94 });
+  for (const x of [-1.26, 1.26]) {
+    box(root, x, -0.006, 2.11, 0.043, 0.009, 1.37, guidePaint);
+    box(root, x * 1.45, -0.006, -1.58, 0.044, 0.009, 0.83, guidePaint);
+  }
+  box(root, -0.11, -0.006, -1.23, 2.14, 0.009, 0.034, guidePaint);
   box(root, -4.13, 1.55, 0.02, 0.18, 3.10, 6.32, brick);
   box(root, 0, 1.53, -3.15, 8.42, 3.06, 0.16, plaster);
   box(root, 0, 0.12, -3.03, 8.09, 0.20, 0.08, metal);
@@ -87,7 +99,13 @@ export function buildStorefront({ box, round, texture }) {
     ctx.letterSpacing = '10px';
     ctx.fillText('FULFILLMENT STUDIO', 63, 215);
   });
-  const signMaterial = new T.MeshStandardMaterial({ map: sign, emissiveMap: sign, emissive: '#c9e8d8', emissiveIntensity: 0.27 });
+  for (const x of [-3.94, -1.83, 1.73, 3.92]) {
+    box(root, x, 1.47, -2.986, 0.092, 2.9, 0.10, '#4d6b6e');
+  }
+  box(root, 0.0, 2.94, -2.92, 7.94, 0.05, 0.074, cyan);
+  box(root, -4.008, 1.14, -0.44, 0.085, 0.54, 2.89, '#3a5155');
+  box(root, -3.96, 1.49, -0.44, 0.09, 0.028, 2.92, cyan);
+  const signMaterial = new T.MeshStandardMaterial({ map: sign, emissiveMap: sign, emissive: '#dce6d1', emissiveIntensity: 0.39 });
   box(root, -0.18, 2.27, -3.035, 2.98, 1.1, 0.06, signMaterial);
   const glass = new T.MeshPhysicalMaterial({ color: '#9baeb6', metalness: 0.21, roughness: 0.21,
     transparent: true, opacity: 0.31, depthWrite: false });
@@ -147,7 +165,7 @@ export function buildStorefront({ box, round, texture }) {
     box(root, x, 1.83, -3.413, 1.23, 0.77, 0.11, '#293e44');
     box(root, x, 1.83, -3.343, 1.10, 0.63, 0.014, '#82999b');
   }
-  const dockDeck = new T.MeshStandardMaterial({ color: '#3d5758', metalness: 0.35, roughness: 0.55 });
+  const dockDeck = steel;
   box(root, 0.05, -0.17, 3.36, 2.22, 0.14, 0.69, dockDeck);
   for (let i = 0; i < 11; i++) {
     box(root, -0.94 + i * 0.195, -0.095, 3.61, 0.10, 0.008, 0.11,
@@ -183,7 +201,7 @@ export function buildStorefront({ box, round, texture }) {
   root.add(exteriorLamp);
 
   const matTexture = texture(320, 320, (ctx, w, h) => {
-    ctx.fillStyle = '#2b4347'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#254c51'; ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#b1a171'; ctx.lineWidth = 3; ctx.strokeRect(11, 11, w - 22, h - 22);
     ctx.strokeStyle = '#557779'; ctx.lineWidth = 1;
     for (let i = -h; i < w + h; i += 14) {
@@ -193,9 +211,12 @@ export function buildStorefront({ box, round, texture }) {
   box(root, -0.08, 0.007, 0.62, 4.19, 0.025, 2.70,
     new T.MeshStandardMaterial({ map: matTexture, roughness: 0.98 }));
   for (const [x, z, width] of [[-2.53, -2.55, 1.85], [-0.41, -2.58, 1.76], [2.89, -1.74, 1.37]]) {
-    prop(root, 'wooden_table_02/model.gltf', { x, z, width, height: 0.81, depth: 0.82 });
+    prop(root, 'living/desk.glb', { x, z, width, height: 0.81, depth: 0.82 });
   }
-  prop(root, 'wooden_bookshelf_worn/model.gltf', { x: 1.44, z: -2.67, width: 1.18, height: 2.03, depth: 0.64 });
+  prop(root, 'living/shelf.glb', { x: 1.44, z: -2.67, width: 1.18, height: 2.03, depth: 0.64 });
+  prop(root, 'living/chair.glb', { x: -2.53, z: -1.89, height: 0.92, width: 0.51, depth: 0.57, yaw: Math.PI });
+  prop(root, 'living/chair.glb', { x: 2.86, z: -1.05, height: 0.91, width: 0.50, depth: 0.55, yaw: Math.PI });
+  prop(root, 'living/cooler.glb', { x: -3.60, z: -0.84, height: 1.34, width: 0.40, depth: 0.38 });
   prop(root, 'modern_arm_chair_01/model.gltf', { x: -3.24, z: 0.95, height: 0.89, yaw: Math.PI * 0.51 });
   prop(root, 'coffee_table_round_01/model.gltf', { x: -3.20, z: 1.72, height: 0.44, width: 0.53, depth: 0.54 });
   prop(root, 'parcel.glb', { x: -3.20, y: 0.445, z: 1.72, height: 0.16, yaw: 0.4 });
@@ -207,20 +228,17 @@ export function buildStorefront({ box, round, texture }) {
   prop(root, 'plant.glb', { x: 3.52, y: 0.812, z: -1.89, height: 0.33, yaw: 0.9 });
   const monitor = box(root, -2.53, 1.18, -2.73, 0.68, 0.43, 0.07, metal);
   monitor.rotation.x = -0.06;
-  const monitorScreen = texture(384, 196, (ctx, w, h) => {
-    ctx.fillStyle = '#14373b'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#b7edda'; ctx.font = 'bold 32px sans-serif'; ctx.fillText('ORDERS', 23, 54);
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i % 2 ? '#416d6a' : '#7eaead';
-      ctx.fillRect(24, 72 + i * 24, 185 - (i * 13 % 40), 4);
-    }
-  });
+  const motion = studioMotion(root, { box, prop, texture, metal, warm, glass });
+  const monitorScreen = motion.display;
   const screen = new T.MeshStandardMaterial({ map: monitorScreen, emissiveMap: monitorScreen,
     emissive: '#b3f2e2', emissiveIntensity: 0.73 });
   box(root, -2.53, 1.18, -2.686, 0.61, 0.35, 0.020, screen).rotation.x = -0.06;
   box(root, -2.53, 0.91, -2.72, 0.058, 0.14, 0.054, metal);
   box(root, -2.53, 0.835, -2.70, 0.38, 0.031, 0.26, metal);
   box(root, -2.54, 0.832, -2.36, 0.48, 0.021, 0.15, '#536b68');
+  box(root, 2.95, 1.11, -1.99, 0.54, 0.33, 0.065, metal);
+  box(root, 2.95, 1.11, -1.95, 0.48, 0.27, 0.015, screen);
+  box(root, 2.93, 0.84, -1.51, 0.39, 0.023, 0.12, metal);
   for (const x of [-2.82, -0.69, 1.56]) {
     round(root, new T.CylinderGeometry(0.018, 0.018, 0.40, 8), metal, x, 2.97, -2.03);
     round(root, new T.ConeGeometry(0.24, 0.24, 18), metal, x, 2.72, -2.03);
@@ -243,7 +261,7 @@ export function buildStorefront({ box, round, texture }) {
   const streetParcel = prop(root, 'parcel.glb', { x: 0.77, y: -0.2, z: 4.08, height: 0.29, yaw: 0.2 });
   streetParcel.visible = false;
 
-  box(annex, 6.46, -0.18, 0.42, 4.53, 0.33, 5.47, oak);
+  box(annex, 6.46, -0.18, 0.42, 4.53, 0.33, 5.47, concrete);
   box(annex, 6.45, 1.55, -2.34, 4.54, 3.1, 0.16, brick);
   box(annex, 6.47, 2.37, -2.235, 3.21, 0.07, 0.065, cyan);
   prop(annex, 'wooden_table_02/model.gltf', { x: 6.97, z: -1.62, width: 2.60, height: 0.83, depth: 0.85 });
@@ -254,20 +272,25 @@ export function buildStorefront({ box, round, texture }) {
   prop(annex, 'wooden_table_02/model.gltf', { x: 8.02, z: -0.93, width: 0.87, height: 0.81, depth: 0.54 });
   prop(annex, 'parcel.glb', { x: 8.14, z: -0.97, y: 0.82, height: 0.20 });
 
-  const visitor = rig(root, 'visitor.glb', visitorClips, 1.67);
-  const walker = rig(root, 'founder.glb', founderClips, 1.71);
-  const courier = rig(root, 'founder.glb', founderClips, 1.67);
+  const visitor = rig(root, 'living/commuter2.glb', founderClips, 1.67, '#de8b65');
+  const walker = rig(root, 'living/director.glb', founderClips, 1.76, '#487782');
+  const courier = rig(root, 'living/operations.glb', founderClips, 1.68, '#778eb6');
   pending.push(visitor.root.ready, walker.root.ready, courier.root.ready);
   const taxi = prop(root, 'taxi.glb', { x: -8, y: -0.28, z: 6.65, height: 1.17, yaw: Math.PI / 2, shadow: false });
   const van = prop(root, 'carrier.glb', { x: -8, y: -0.28, z: 5.28, height: 1.57, yaw: Math.PI / 2, shadow: false });
   van.visible = false;
   courier.root.visible = false;
   let previous, trafficAge = 1, visitAge = 0, serviceAge = 0, event = '';
-  let packed = 0, deliveryQueued = false, visitPending = false, visiting = false;
+  let packed = 0, deliveryQueued = false, visitPending = false, visiting = false, customerSupport = false;
+  let supportPath = false;
   const courierHand = new T.Vector3();
   const colors = Object.fromEntries(Object.entries(products).map(([id, product]) => [id, new T.Color(product.color)]));
 
   function update(state) {
+    motion.update(state);
+    const assisting = state.workers.some(worker => worker.active?.kind === 'care');
+    if (assisting && !customerSupport) visitPending = true;
+    customerSupport = assisting;
     const stock = Object.keys(products).flatMap(id => Array(Math.min(24, Math.max(0, stockOf(state, id)))).fill(id));
     packed = state.orders.filter(order => order.packed).length;
     if (state.venue === 'commerce' && state.orders.length > (previous?.orders ?? 0)) visitPending = true;
@@ -295,7 +318,7 @@ export function buildStorefront({ box, round, texture }) {
     van.visible = true;
     courier.root.visible = true;
   }
-  function animate(dt, daylight, speed = 1) {
+  function animate(dt, daylight, speed = 1, position, action) {
     const time = dt * speed;
     trafficAge += time;
     visitAge += time;
@@ -307,15 +330,21 @@ export function buildStorefront({ box, round, texture }) {
     if (visitAge > 18) {
       visitAge = 0;
       visiting = visitPending;
+      supportPath = visiting && customerSupport;
       visitPending = false;
     }
     const storefrontProgress = visiting ? Math.max(0, Math.min(1, (visitAge - 5) / 2.3, (13 - visitAge) / 2.3)) : 0;
     const visitorX = visiting ? (visitAge < 5 ? -8 + 1.61 * visitAge : visitAge > 13 ? 0.05 + 1.61 * (visitAge - 13) : 0.05)
       : -8 + visitAge * 0.89;
     const visitorY = -0.21 + T.MathUtils.smoothstep(storefrontProgress, 0.18, 0.38) * 0.237;
-    visitor.root.position.set(visitorX, visitorY, 3.94 - storefrontProgress * 2.66);
-    visitor.root.rotation.y = storefrontProgress > 0 ? (visitAge < 10.7 ? Math.PI : 0) : Math.PI / 2;
-    visitor.update(time, visiting && visitAge > 7.3 && visitAge < 10.7 ? 'idle' : 'walk');
+    const approachDesk = supportPath ? T.MathUtils.smoothstep(storefrontProgress, 0.56, 1) : 0;
+    visitor.root.position.set(visitorX + approachDesk * 2.25, visitorY,
+      3.94 - storefrontProgress * 2.66 - approachDesk * 1.63);
+    visitor.root.rotation.y = approachDesk > 0.11 ? (visitAge <= 10.7 ? 2.34 : -0.78)
+      : storefrontProgress > 0 ? (visitAge < 10.7 ? Math.PI : 0) : Math.PI / 2;
+    motion.animate(dt, position, visiting && Math.abs(visitor.root.position.z - 2.88) < 1.36, action === 'pack');
+    const conversing = visiting && visitAge > 7.3 && visitAge < 10.7;
+    visitor.update(time, conversing ? 'idle' : 'walk', conversing ? 'talk' : '');
 
     if (event) {
       serviceAge += dt;
@@ -332,8 +361,9 @@ export function buildStorefront({ box, round, texture }) {
       courier.root.visible = leaving ? serviceAge < 2 : serviceAge > 2.1 && (live || serviceAge < 7.6);
       courier.root.position.set(0.81, -0.22, 4.94 - crossing * 1.22);
       courier.root.rotation.y = leaving || (!live && serviceAge > 6) ? 0 : Math.PI;
-      courier.update(dt, leaving && serviceAge < 0.5 ? 'work' : arrived ? 'idle' : 'walk');
-      streetParcel.visible = (leaving || event === 'delivery') && courier.root.visible && courier.handPosition(courierHand);
+      courier.update(dt, leaving && serviceAge < 0.5 ? 'work' : arrived ? 'idle' : 'walk',
+        leaving || event === 'delivery' ? 'carry' : arrived ? 'talk' : '');
+      streetParcel.visible = (leaving || event === 'delivery') && courier.root.visible && courier.parcelPosition(courierHand);
       if (streetParcel.visible) {
         streetParcel.position.copy(courierHand);
         streetParcel.position.y -= 0.07;
@@ -350,9 +380,11 @@ export function buildStorefront({ box, round, texture }) {
     signal.emissiveIntensity = event === 'pickup' ? (carrierReady() ? 1.6 : 0.8 + Math.sin(serviceAge * 9) * 0.55) : 0.25;
     signal.color.set(carrierReady() ? '#91dcb2' : '#f1a84c');
     signal.emissive.copy(signal.color);
-    taskLight.intensity = 9 + (1 - daylight) * 19;
+    cyan.emissiveIntensity = 0.30 + (1 - daylight) * 0.88;
+    signMaterial.emissiveIntensity = 0.35 + (1 - daylight) * 0.72;
+    taskLight.intensity = 12 + (1 - daylight) * 22;
     exteriorLamp.intensity = 4 + (1 - daylight) * 18;
-    edge.intensity = 3 + (1 - daylight) * 11;
+    edge.intensity = 5 + (1 - daylight) * 14;
     warm.emissiveIntensity = 0.45 + (1 - daylight) * 0.9;
   }
 

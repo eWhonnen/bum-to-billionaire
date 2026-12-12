@@ -49,3 +49,10 @@ Use the Team panel to change a shift after pay has settled, book a training sess
 Run `node scripts/team-playtest.mjs` with a running preview to verify the team flow on a simulated iPhone. Use `CAPTURE_DIR` to save hiring, packing and payroll screenshots. [See the captured workflow](docs/playtests/0.7/README.md).
 
 The [0.6.1 First Mile build](https://ewhonnen.github.io/bum-to-billionaire/playtest/versions/0.6.1/) remains playable with its original save key.
+
+
+## Bring the World to Life
+
+Version 0.8 adds blended character motion, a sliding entrance, an orders terminal, and a packing conveyor to First Mile. Push the joystick to its edge or hold Shift while moving to run. Autosaves from 0.7 import into their own key. [Playtest comparisons and recordings](https://ewhonnen.github.io/bum-to-billionaire/playtest/gallery/0.8/) show a matched employee packing and courier handoff.
+
+To record the same workflow, run `node scripts/record-world.mjs` against the preview. Set `CAPTURE_DIR` for output. Run `ffmpeg -f concat -safe 0 -i frames.txt -vf fps=24 -pix_fmt yuv420p -movflags +faststart handoff.mp4` in that directory to make an MP4 from the captured gameplay frames.

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createCharacter } from './character.js';
+import { placeModel, rig } from './assets.js';
 
 export const agencyStations = [
   { id: 'agencyDesk', name: 'Listing desk', x: -2.53, z: -1.90, prop: [-2.53, 0.8, -2.55, 1.8, 1.35, 0.88] },
@@ -33,20 +33,12 @@ export function buildAgency(box, round, chair, texture) {
     box(root, -3.85 + i * 0.46, 0.71 + height / 2, -3.13, 0.32, height, 0.016, i % 2 ? '#738b8d' : '#829ba0');
   }
 
-  function table(x, z, w, d, color) {
-    box(root, x, 0.79, z, w, 0.105, d, color);
-    for (const dx of [-w / 2 + 0.11, w / 2 - 0.11]) {
-      for (const dz of [-d / 2 + 0.1, d / 2 - 0.1]) {
-        box(root, x + dx, 0.38, z + dz, 0.09, 0.76, 0.09, '#454945');
-      }
-    }
-  }
-  table(-2.53, -2.57, 1.83, 0.82, '#8b6e53');
-  chair(root, -2.53, -1.9);
+  placeModel(root, 'living/desk.glb', { x: -2.53, z: -2.57, width: 1.83, height: 0.81, depth: 0.82 });
+  placeModel(root, 'living/chair.glb', { x: -2.53, z: -1.9, width: 0.49, height: 0.91, depth: 0.51, yaw: Math.PI });
   box(root, -2.53, 1.13, -2.7, 0.73, 0.42, 0.07, '#26393d');
   box(root, -2.53, 1.14, -2.65, 0.66, 0.36, 0.028, '#8aa9a7');
   box(root, -2.53, 0.86, -2.46, 0.48, 0.026, 0.18, '#394548');
-  table(0, -1.67, 1.55, 0.98, '#aa875e');
+  placeModel(root, 'wooden_table_02/model.gltf', { x: 0, z: -1.67, width: 1.55, height: 0.82, depth: 0.98 });
   box(root, 0.16, 0.852, -1.51, 0.34, 0.02, 0.25, '#e8dfc8').rotation.y = -0.17;
   box(root, -0.16, 0.85, -1.58, 0.023, 0.02, 0.21, '#33534c').rotation.y = 0.4;
   chair(root, 0.12, -2.37).rotation.y = Math.PI;
@@ -76,9 +68,8 @@ export function buildAgency(box, round, chair, texture) {
   box(brokerage, -4, 1.86, -1.12, 0.06, 0.43, 1.22, '#526364');
   box(brokerage, -3.96, 1.86, -1.12, 0.035, 0.37, 1.14, '#c2a275');
   box(brokerage, -3.938, 1.88, -1.12, 0.009, 0.08, 0.81, '#586761');
-  const buyer = createCharacter(round, box, '#976751');
+  const buyer = rig(root, 'living/director.glb', { idle: 'Idle', walk: 'Walk' }, 1.76, '#476f72');
   buyer.root.visible = false;
-  root.add(buyer.root);
   let activeBuyer = false;
   return {
     root,
@@ -90,13 +81,14 @@ export function buildAgency(box, round, chair, texture) {
       activeBuyer = visible;
       buyer.root.visible = visible;
     },
-    animate(seconds, now) {
+    animate(seconds) {
       if (!activeBuyer) return;
       const { position } = buyer.root;
       const dz = Math.max(-1.25 * seconds, -0.89 - position.z);
       position.z += dz;
       buyer.root.rotation.y = Math.PI + (position.z < -0.80 ? -0.88 : 0);
-      buyer.pose(seconds, now, Math.abs(dz) / Math.max(seconds, 0.001), '', 0);
+      const walking = Math.abs(dz) > 0.005;
+      buyer.update(seconds, walking ? 'walk' : 'idle', walking ? '' : 'talk');
     },
   };
 }

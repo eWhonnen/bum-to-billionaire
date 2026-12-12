@@ -17,7 +17,7 @@ const paths = {
 
 export const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 
-let context, ambiance;
+let context, ambiance, streetFilter, streetVolume;
 export function audioContext() {
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return null;
@@ -48,8 +48,17 @@ export function ambientAudio(on) {
     air.connect(filter).connect(volume).connect(audio.destination);
     air.start();
     ambiance = air;
+    streetFilter = filter;
+    streetVolume = volume;
   } else if (!on && ambiance) {
     ambiance.stop();
-    ambiance = undefined;
+    ambiance = streetFilter = streetVolume = undefined;
   }
+}
+
+export function streetMix(proximity) {
+  if (!streetFilter || !streetVolume) return;
+  const time = context.currentTime;
+  streetFilter.frequency.setTargetAtTime(205 + proximity * 360, time, 0.32);
+  streetVolume.gain.setTargetAtTime(0.12 + proximity * 0.095, time, 0.32);
 }

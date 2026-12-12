@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 · Bring the World to Life
+
+- Rebuilt the storefront's presentation with rigged character variants, textured clothing, imported office and warehouse equipment, and image-based lighting.
+- Added walk/run blending, seated typing, packaging, box carry and handoff, and conversational gestures. Named employees now perform task-specific poses on the floor.
+- Added a sliding storefront entrance, an order-driven terminal, a working conveyor display, and a visitor route to active customer support.
+- Added footsteps, packing and door foley, indoor/outdoor ambient mixing and camera moves for key business milestones.
+- Preserved 0.7 team assignments, payroll, business balances and active carrier reservations on save import. Archived 0.7.
+- Captured and inspected 0.7 and 0.8 screenshots and in-game animation recordings.
+
 ## 0.7.0 · Build Your Team
 
 - Added rotating candidate interviews, recruitment, dismissal, training and promotion. Candidates vary in skill, experience, disposition, appearance and wage expectations.

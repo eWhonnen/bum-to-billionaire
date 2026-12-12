@@ -32,6 +32,12 @@ First Mile supports three employees after expansion, with two packing stations, 
 
 Managers can set a fulfillment queue and brief unassigned colleagues. Marketing, price decisions and company-wide management remain with the player. Agency employee workflows are future work.
 
+## 0.8 · Bring the World to Life
+
+Three.js remains the renderer. The room has HDR reflections, textured floor and metal surfaces, GLB fittings, and animated shop equipment. `slice/pose.js` layers task-specific joint targets over authored skeletal clips. `slice/studio-motion.js` animates props from storefront and workforce state, and `slice/foley.js` adds local audio cues.
+
+The visual overhaul keeps the existing team, careers and financial rules. Records captured at mobile sizes show the real gameplay frames. Remaining work includes physical iPhone frame pacing, unique authored motion for each task, and a wider range of non-player interactions.
+
 ## Next · Feel and device performance
 
 - Retarget task-specific clips for scanning, sealing, shelving and hand-offs. Add varied NPC appearances and richer street paths.

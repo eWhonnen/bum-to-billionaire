@@ -7,8 +7,8 @@ import {
   stockOf, suppliers, totalStock, unitCost,
 } from './catalog.js';
 
-export const SAVE_KEY = 'btb-build-your-team-v3';
-const LEGACY_SAVE_KEYS = ['btb-first-mile-dispatch-v3', 'btb-first-mile-v3', 'btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
+export const SAVE_KEY = 'btb-living-world-v3';
+const LEGACY_SAVE_KEYS = ['btb-build-your-team-v3', 'btb-first-mile-dispatch-v3', 'btb-first-mile-v3', 'btb-entrepreneur-v3', 'btb-bedroom-v2', 'btb-bedroom-v1'];
 export const money = cents => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD',
 }).format(cents / 100);

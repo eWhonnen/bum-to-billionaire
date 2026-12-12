@@ -1,6 +1,7 @@
+import { foley } from './foley.js';
 import { teamPanel } from './team-panel.js';
 import { reserved, scheduled } from './team.js';
-import { ambientAudio, audioContext, icon } from './interface.js';
+import { ambientAudio, audioContext, icon, streetMix } from './interface.js';
 import { agencyObjective, commission, listings } from './agency.js';
 import { agencyStations } from './agency-room.js';
 import { careers } from './careers.js';
@@ -44,6 +45,7 @@ function play(kind = 'tap') {
   if (muted) return;
   audio ||= audioContext();
   if (!audio) return;
+  foley(audio, kind);
   const notes = {
     tap: [450, 520], fail: [220, 147], pack: [167, 220, 330],
     ship: [392, 494, 659], greet: [370, 454], stage: [313, 313, 580], sign: [392, 494, 659],
@@ -245,7 +247,7 @@ function renderPanel() {
     credits: () => `<p>Character, truck, package and pallet by Quaternius. Taxi by Kay Lousberg. Textured models and surfaces from Poly Haven.</p>
       <p><a href="https://poly.pizza/m/wn85Xr9lM3">Planter &amp; Bushes</a> by J-Toastie and <a href="https://poly.pizza/m/PbjJ35eNTs">Small Pot Plant</a> by Nick Slough are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
       <p><a href="https://poly.pizza/m/snDq7v3GRO">Pallet Truck</a> by KolosStudios and <a href="https://poly.pizza/m/eFQ60hneKwL">Traffic Cone</a> by Adam Marc Williams are licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The game scales and places both models.</p>
-      <p><a href="https://ewhonnen.github.io/bum-to-billionaire/playtest/media/asset-licenses.md">Full asset license record</a></p>`,
+      <p>New office and warehouse props by jeff cobesign, Jarlan Perez, Sierra Maple, Poly by Google, and J-Toastie. Source links and CC BY 3.0 terms are in the <a href="https://ewhonnen.github.io/bum-to-billionaire/playtest/media/asset-licenses.md">full license record</a>.</p>`,
     laptop,
     pack: () => `<p>${state.orders.filter(order => !order.packed && !reserved(state, order.id)).length} unassigned orders awaiting packing.</p>${button('pack', 'Pack one order')}`,
     storage: () => `<p>${totalStock(state)} units in stock · ${packedCount()} parcels ready.</p>${button('stage', state.orders.some(order => order.packed && !reserved(state, order.id)) ? 'Collect one parcel · ' + money(products[productId(state.orders.find(order => order.packed))].postage) : 'Collect one parcel')}`,
@@ -304,7 +306,8 @@ function open(id, station) {
   if (room) {
     room.input.x = room.input.y = 0;
     room.cancelWalk();
-    if (id === 'laptop') room.animate('laptop', Infinity, station);
+    if (id === 'laptop' || id === 'agencyDesk') room.animate('laptop', Infinity, station);
+    else if (room) room.clearAction();
   }
   renderPanel();
   if (!panel.open) panel.showModal();
@@ -318,6 +321,12 @@ function change(action, value) {
   if (state.shipped > previous.shipped && !['ship', 'handoff'].includes(action)) {
     notification('FIRST MILE TEAM', `${state.shipped - previous.shipped} team shipment(s) completed`);
   }
+  if (state.workers.length > previous.workers.length) {
+    notification('FIRST MILE TEAM', 'New employee on the floor.');
+    reward('New hire', 'TEAM EXPANDED');
+    room?.spotlight('hire');
+    play('reward');
+  }
   if (state.dispatchOrder && !previous.dispatchOrder) {
     notification('CARRIER', `Pickup booked · order #${state.dispatchOrder}`);
   }
@@ -326,14 +335,16 @@ function change(action, value) {
     const proceeds = state.business - previous.business;
     reward((proceeds > 0 ? '+' : '') + money(proceeds), milestone ? (state.shipped === 1 ? 'FIRST SHIPMENT' : 'FIVE SHIPMENTS') : 'DISPATCH COMPLETE');
     notification('CARRIER', `Parcel accepted · ${state.shipped} shipped`);
-    if (milestone) play('reward');
+    if (milestone) { play('reward'); if (action === 'handoff') room?.spotlight('ship'); }
   } else if (state.agency.sales > previous.agency.sales) {
     const proceeds = state.business - previous.business;
     reward((proceeds > 0 ? '+' : '') + money(proceeds), 'COMMISSION DEPOSITED');
     notification('JUNIPER AGENCY', 'The commission has cleared.');
+    room?.spotlight('close');
   } else if (state.office && !previous.office) {
     reward('Annex unlocked', 'WORKSPACE EXPANDED');
     notification('PROPERTY', 'The annex is ready. Walk into your new workspace.');
+    room?.spotlight('lease');
   }
   if (state.orders.length > previous.orders.length && state.shipped === previous.shipped) {
     notification('ORDER DESK', `${state.orders.length} active orders · check the workbench.`);
@@ -435,7 +446,7 @@ canvas.addEventListener('wheel', event => {
   room?.zoom(-Math.sign(event.deltaY) * 0.12);
 }, { passive: false });
 panel.addEventListener('close', () => {
-  if (active === 'laptop' && !panel.open) room?.clearAction();
+  if (['laptop', 'agencyDesk'].includes(active) && !panel.open) room?.clearAction();
 });
 panel.addEventListener('cancel', event => { if (!state.venue || active === 'title') event.preventDefault(); });
 panel.addEventListener('change', event => {
@@ -528,7 +539,7 @@ const movement = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown
 window.addEventListener('keydown', event => {
   if (panel.open) return;
   const key = event.key.toLowerCase();
-  if (movement.has(key)) {
+  if (movement.has(key) || key === 'shift') {
     event.preventDefault();
     keys.add(key);
   }
@@ -566,12 +577,24 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 
 const held = (...names) => names.some(name => keys.has(name)) ? 1 : 0;
 try {
-  room = createRoom(canvas, (near, position, seconds, busy) => {
+  let nextStep = 0, previousStreet = false;
+  room = createRoom(canvas, (near, position, seconds, busy, walking, outdoors) => {
+    nextStep -= seconds;
+    if (!muted && walking && nextStep <= 0) {
+      foley(audio, 'steps', outdoors ? 1.18 : 0.72);
+      nextStep = 0.39;
+    }
+    if (outdoors !== previousStreet) {
+      if (!muted) foley(audio, 'door');
+      previousStreet = outdoors;
+    }
+    streetMix(outdoors ? 1 : 0);
     const x = touch.x + held('d', 'arrowright') - held('a', 'arrowleft');
     const y = touch.y + held('s', 'arrowdown') - held('w', 'arrowup');
     const length = Math.max(1, Math.hypot(x, y));
     room.input.x = state.failed || panel.open ? 0 : x / length;
     room.input.y = state.failed || panel.open ? 0 : y / length;
+    room.input.sprint = keys.has('shift') || Math.hypot(touch.x, touch.y) > 0.99;
     objectiveButton.disabled = !marker || busy;
     const guide = !busy && marker && position.find(item => item.station === marker);
     wayfinder.style.display = guide && !near ? 'block' : 'none';
@@ -591,7 +614,7 @@ try {
     const pickupReady = Boolean(state.dispatchOrder && room.carrierReady());
     $('world').classList.toggle('handoff-ready', pickupReady);
     if (pickupReady && message.textContent === 'The carrier is pulling in.') message.textContent = 'Carrier ready for handoff.';
-    room.setPresentation(active === 'title', timeSpeed);
+    room.setPresentation(active === 'title', timeSpeed, panel.open);
     if (!busy && !panel.open && !state.failed && !document.hidden) {
       elapsed += seconds * timeSpeed;
       if (elapsed >= 1.3) {

@@ -145,3 +145,14 @@ test('manager briefs idle colleagues without overwriting an owner assignment', (
   assert.deepEqual(state.workers.find(worker => worker.id === first.id).queue.map(task => task.kind), ['pack', 'ship']);
   assert.deepEqual(state.workers.find(worker => worker.id === second.id).queue, [{ kind: 'care', repeat: false }]);
 });
+
+test('Living World imports a 0.7 active shift and preserves reservations and payroll', () => {
+  let state = hire({ ...newGame(), business: 30000, stock: 2, orders: orders(2) });
+  state = queue(state, state.workers[0].id, 'pack');
+  state = act(state, 'tick');
+  const oldKey = 'btb-build-your-team-v3';
+  assert.notEqual(SAVE_KEY, oldKey);
+  const migrated = loadGame({ getItem: key => key === oldKey ? JSON.stringify(state) : null });
+  assert.deepEqual(migrated, state);
+  assert.equal(migrated.workers[0].worked, 1);
+});

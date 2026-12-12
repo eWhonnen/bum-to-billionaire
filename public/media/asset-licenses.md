@@ -25,3 +25,24 @@ All source models and textures below permit commercial use. Reloading or playing
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [Poly Haven license](https://polyhaven.com/license)
 
 Storefront layout, fixtures assembled in code, typography layouts, icons, signs, and synthesized audio were created for this game. Three.js is MIT licensed.
+
+## Bring the World to Life
+
+The character GLBs retain selected source clips. The game adds material variations, cloth texture, and procedural joint poses for hands, elbows, and seated work. The environment maps are resized for the web.
+
+| Shipped file | Source and creator | License |
+| --- | --- | --- |
+| `living/operations.glb` | [Worker](https://poly.pizza/m/Yg2bQZO6Hj) by Quaternius | CC0 1.0 |
+| `living/director.glb` | [Business Man](https://poly.pizza/m/JFrLIKqvCH) by Quaternius | CC0 1.0 |
+| `living/commuter2.glb` | [Animated Woman](https://poly.pizza/m/qJ2gsTUBHL) by Quaternius | CC0 1.0 |
+| `living/chair.glb` | [Office Chair](https://poly.pizza/m/UfKvrZBK6C) by Quaternius | CC0 1.0 |
+| `living/desk.glb` | [Adjustable Desk](https://poly.pizza/m/7Z0bva7ec1s) by jeff cobesign | CC BY 3.0 |
+| `living/shelf.glb` | [Storage Shelf](https://poly.pizza/m/6gKdASmfB9U) by Jarlan Perez | CC BY 3.0 |
+| `living/conveyor.glb` | [Conveyor Belt](https://poly.pizza/m/1dFo1i3wR_T) by Sierra Maple | CC BY 3.0 |
+| `living/printer.glb` | [Printer](https://poly.pizza/m/10S9yKY6LRc) by Poly by Google | CC BY 3.0 |
+| `living/cooler.glb` | [Water Cooler](https://poly.pizza/m/zWi9p5FSxD) by J-Toastie | CC BY 3.0 |
+| `living/harbor-light.hdr` | [Industrial Sunset](https://polyhaven.com/a/industrial_sunset) by Sergej Majboroda | CC0 1.0 |
+| `living/concrete*.webp` | [Smooth Concrete Floor](https://polyhaven.com/a/smooth_concrete_floor) by Dimitrios Savva | CC0 1.0 |
+| `living/steel*.webp` | [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate) by Rob Tuytel | CC0 1.0 |
+
+Desk, shelf, conveyor, printer and cooler are scaled and placed in the scene. The conveyor displays cartons animated by game code. [CC BY 3.0 legal code](https://creativecommons.org/licenses/by/3.0/)

@@ -68,7 +68,7 @@ try {
   await page.getByRole('heading', { name: 'Career menu' }).waitFor();
   await page.setViewportSize({ width: 390, height: 664 });
   await page.evaluate(() => {
-    const key = 'btb-build-your-team-v3';
+    const key = 'btb-living-world-v3';
     const save = JSON.parse(localStorage.getItem(key));
     localStorage.setItem(key, JSON.stringify({ ...save, business: 26500, shipped: 5 }));
   });
@@ -82,7 +82,7 @@ try {
   await click('Lease studio office');
   await click('Close');
   await click('Tour your new office');
-  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 20000 });
+  await page.getByRole('heading', { name: 'Shop Studio' }).waitFor({ timeout: 45000 });
   await page.getByText('Office tour complete.', { exact: false }).last().waitFor();
   await click('Close');
   await click('Game menu');

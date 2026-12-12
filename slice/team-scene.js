@@ -10,10 +10,7 @@ const positions = {
 };
 const standby = [[-2.05, 0.45, 0], [2.16, 0.37, -0.20], [5.83, 1.18, -0.1]];
 const exit = [0.08, 3.32, 0];
-const clips = {
-  'founder.glb': { idle: 'Idle', walk: 'Walk', work: 'Interact', greet: 'Wave' },
-  'associate.glb': { idle: 'Idle', walk: 'Walk', carry: 'Walk_Carry', work: 'PickUp', greet: 'Victory' },
-};
+const clips = { idle: 'Idle', walk: 'Walk', work: 'Interact' };
 
 export function teamScene(root, canWalk) {
   const people = new Map();
@@ -36,7 +33,9 @@ export function teamScene(root, canWalk) {
     for (const [index, worker] of state.workers.entries()) {
       let person = people.get(worker.id);
       if (!person) {
-        const actor = rig(root, worker.avatar, clips[worker.avatar], 1.66 + index * 0.035, worker.color);
+        const asset = worker.rank >= 3 ? 'living/director.glb' :
+          worker.avatar === 'associate.glb' ? 'living/commuter2.glb' : 'living/operations.glb';
+        const actor = rig(root, asset, clips, 1.66 + index * 0.035, worker.color);
         actor.root.position.set(exit[0], -0.10, exit[1]);
         const parcel = placeModel(root, 'parcel.glb', { height: 0.20, shadow: false });
         parcel.visible = false;
@@ -67,7 +66,7 @@ export function teamScene(root, canWalk) {
       }
       const point = route[0];
       const { position } = actor.root;
-      let heading = target[2];
+      let heading = worker.active?.kind === 'care' ? -0.84 : target[2];
       let walking = false;
       if (point) {
         const dx = point[0] - position.x, dz = point[1] - position.z;
@@ -85,9 +84,11 @@ export function teamScene(root, canWalk) {
       actor.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 13));
       position.y = 0.027 - T.MathUtils.smoothstep(position.z, 2.9, 3.6) * 0.14;
       const atWork = !walking && !person.off && worker.active;
-      const clip = walking ? (worker.active?.kind === 'ship' && worker.avatar === 'associate.glb' ? 'carry' : 'walk') : atWork ? (worker.active.kind === 'care' ? 'greet' : 'work') : 'idle';
-      actor.update(dt, clip);
-      parcel.visible = Boolean(!person.off && (worker.active?.kind === 'ship' || (atWork && worker.active.kind === 'pack')) && actor.handPosition(hand));
+      const job = worker.active?.kind;
+      const posture = walking && job === 'ship' ? 'carry' : atWork
+        ? { pack: 'pack', ship: 'handoff', care: 'talk', stock: 'typing', train: 'typing' }[job] : '';
+      actor.update(dt, walking ? 'walk' : atWork && ['pack', 'ship'].includes(job) ? 'work' : 'idle', posture);
+      parcel.visible = Boolean(!person.off && (worker.active?.kind === 'ship' || (atWork && worker.active.kind === 'pack')) && actor.parcelPosition(hand));
       if (parcel.visible) {
         parcel.position.copy(hand);
         parcel.position.y -= 0.06;
