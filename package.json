@@ -1,0 +1,30 @@
+{
+  "name": "bum-to-billionaire",
+  "version": "0.2.0",
+  "description": "Bum to Billionaire is an immersive business and life simulation tycoon game. Start with just $500, build a business from your bedroom, hire employees, develop products, manage finances, overcome real-world challenges, and grow into a billion-dollar corporate empire. Every decision matters, and success is never guaranteed.",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eWhonnen/bum-to-billionaire.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/eWhonnen/bum-to-billionaire/issues"
+  },
+  "homepage": "https://github.com/eWhonnen/bum-to-billionaire#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "vite": "^8.4.2"
+  },
+  "private": true
+}
